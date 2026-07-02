@@ -487,28 +487,57 @@
       font-weight: 700;
       color: var(--brand);
     }
-    /* ── Uitdagingen-grid ── */
+    /* ── Uitdagingen-chips ── */
     .uitdagingen-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-      gap: .75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
       padding: 0 1.4rem .75rem;
     }
     .uitdaging-kaartje {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .3rem .7rem;
+      border-radius: 99px;
+      font-size: .78rem;
       background: var(--white);
-      border: 1.5px solid var(--border);
-      border-radius: var(--radius);
-      padding: .85rem 1rem;
-      display: flex;
-      flex-direction: column;
-      gap: .4rem;
+      border: 1px solid var(--border);
+      cursor: default;
+      position: relative;
     }
-    .uitdaging-kaartje.oranje { border-left: 4px solid #f59e0b; }
-    .uitdaging-kaartje.rood   { border-left: 4px solid #ef4444; }
-    .uitdaging-kaartje.blauw  { border-left: 4px solid #3b82f6; }
-    .uitdaging-icoon { font-size: 1.6rem; }
-    .uitdaging-naam  { font-size: .88rem; font-weight: 700; color: var(--text); }
-    .uitdaging-info  { font-size: .8rem; color: var(--muted); line-height: 1.4; }
+    .uitdaging-kaartje.oranje { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
+    .uitdaging-kaartje.rood   { border-color: #ef4444; background: #fff1f1; color: #991b1b; }
+    .uitdaging-kaartje.blauw  { border-color: #3b82f6; background: #eff6ff; color: #1e40af; }
+    .uitdaging-icoon { font-size: .95rem; }
+    .uitdaging-naam  { font-weight: 600; }
+    .uitdaging-tooltip {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1a1a2e;
+      color: #fff;
+      font-size: .75rem;
+      line-height: 1.4;
+      padding: .45rem .7rem;
+      border-radius: 6px;
+      width: 220px;
+      white-space: normal;
+      z-index: 100;
+      pointer-events: none;
+    }
+    .uitdaging-tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: #1a1a2e;
+    }
+    .uitdaging-kaartje:hover .uitdaging-tooltip { display: block; }
 
     /* ── Actiekaarten (vervangt .alternatief-kaart) ── */
     .actiekaart {
@@ -1879,7 +1908,7 @@ function bouwUitdagingen() {
     <div class="uitdaging-kaartje ${u.klasse}">
       <span class="uitdaging-icoon">${u.icoon}</span>
       <span class="uitdaging-naam">${u.naam}</span>
-      <span class="uitdaging-info">${u.info}</span>
+      <span class="uitdaging-tooltip">${u.info}</span>
     </div>`).join('');
   wrap.style.display = 'block';
 }
