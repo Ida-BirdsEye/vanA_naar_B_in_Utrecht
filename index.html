@@ -1770,7 +1770,7 @@ function bouwAlleKaartLagen() {
       <small>Stedelijk distributiepunt — last-mile per bakfiets</small><br>
       <a href="https://cityhub.nl" target="_blank" style="color:#e85d04">cityhub.nl →</a>
     `),
-    L.marker([52.0756, 5.1189], {
+    L.marker([52.0685, 5.1175], {
       icon: maakHubIcoon('https://logo.clearbit.com/hubkadezuid.nl', 'HubKadeZuid', '#0ea5e9')
     }).bindPopup(`
       <b>HubKadeZuid</b><br>
@@ -2390,7 +2390,7 @@ function bouwResultaatKaart() {
   });
   hoofdKaart._hubMarkers = [
     L.marker([52.0887, 5.0721], { icon: hubIcoon('🏭 CityHub') }).addTo(hoofdKaart),
-    L.marker([52.0756, 5.1189], { icon: hubIcoon('⛵ HubKadeZuid') }).addTo(hoofdKaart),
+    L.marker([52.0685, 5.1175], { icon: hubIcoon('⛵ HubKadeZuid') }).addTo(hoofdKaart),
   ];
 }
 
@@ -2888,7 +2888,7 @@ async function berekenEnToonRoute(vanLat, vanLon, naarLat, naarLon, bestemmingsN
 /* ── Route info blokken ── */
 function toonRouteInfo(afstandKm, tijdMin, naarLat, naarLon) {
   const hubCityHub = [52.0887, 5.0721];
-  const hubKadeZuid = [52.0756, 5.1189];
+  const hubKadeZuid = [52.0685, 5.1175];
   const afstCH = berekenAfstand(naarLat, naarLon, hubCityHub[0], hubCityHub[1]);
   const afstKZ = berekenAfstand(naarLat, naarLon, hubKadeZuid[0], hubKadeZuid[1]);
 
@@ -3096,7 +3096,7 @@ const ALTERNATIEF_CONFIG = {
   boot: {
     label: '⛵ Via HubKadeZuid — groot volume per schip',
     voertuigIcoon: null,
-    hubLat: 52.0756, hubLon: 5.1189, hubNaam: 'HubKadeZuid',
+    hubLat: 52.0685, hubLon: 5.1175, hubNaam: 'HubKadeZuid',
     tweeStaps: true,
     lastMileMode: 'foot',
     lastMileTekst: 'te voet / per handkar',
@@ -3417,7 +3417,7 @@ function toonRouteInfoAlternatief(altId) {
   const alt = regellogica?.alternatieven?.find(a => a.id === altId);
 
   const afstCH  = berekenAfstand(destLat, destLon, 52.0887, 5.0721);
-  const afstKZ  = berekenAfstand(destLat, destLon, 52.0756, 5.1189);
+  const afstKZ  = berekenAfstand(destLat, destLon, 52.0685, 5.1175);
 
   let extraInfo = '';
   if (altId === 'cityhub') {
