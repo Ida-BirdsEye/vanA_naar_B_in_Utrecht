@@ -1314,6 +1314,8 @@ let vrachtZoneGeojson = null;
 let voetgangersGeojson = null;
 let vaarRoutesGeojson = null;
 let vrachtRoutesGeojson = null;
+let vaarRoutesLaagGroup = null;
+let vrachtRoutesLaagGroup = null;
 
 // Gebruikersselectie
 let geselecteerdeRol = null;       // 'leverancier' | 'ontvanger'
@@ -1730,7 +1732,23 @@ function bouwAlleKaartLagen() {
     '#b45309',
     'https://www.utrecht.nl/bereikbaarheid/'
   ));
-  // Laag standaard uit — togglebaar via legenda
+  // Standaard uit — togglebaar via legenda
+
+  vaarRoutesLaagGroup = L.geoJSON(vaarRoutesGeojson, {
+    style: { color: '#0ea5e9', weight: 2.5, opacity: .8 }
+  }).bindPopup(l => {
+    const p = l.feature.properties;
+    return `<b>${p.vaarroute_naam || p.vwgNaam || 'Vaarroute'}</b>${p.max_doorvaarthoogte_m ? `<br>Max doorvaarthoogte: ${p.max_doorvaarthoogte_m}m` : ''}`;
+  });
+  // Standaard uit — togglebaar via legenda
+
+  vrachtRoutesLaagGroup = L.geoJSON(vrachtRoutesGeojson, {
+    style: { color: '#dc7c00', weight: 3, opacity: .85, dashArray: '10,4' }
+  }).bindPopup(l => {
+    const p = l.feature.properties;
+    return `<b>${p.naam || 'Vrachtroute'}</b><br><small>Toegestane route voor vrachtverkeer na 2027</small>`;
+  });
+  // Standaard uit — togglebaar via legenda
 }
 
 function bouwLegendaControls() {
@@ -1761,6 +1779,16 @@ function bouwLegendaControls() {
       <input type="checkbox" onchange="toggleLaag('voetgangers', this.checked)" />
       <div class="legenda-kleur-dot" style="background:repeating-linear-gradient(90deg,#b45309 0,#b45309 4px,transparent 4px,transparent 7px)"></div>
       Voetgangersgebied
+    </label>
+    <label class="legenda-toggle-item">
+      <input type="checkbox" onchange="toggleLaag('vaarroutes', this.checked)" />
+      <div class="legenda-kleur-dot" style="background:#0ea5e9"></div>
+      Vaarroutes
+    </label>
+    <label class="legenda-toggle-item">
+      <input type="checkbox" onchange="toggleLaag('vrachtroutes', this.checked)" />
+      <div class="legenda-kleur-dot" style="background:repeating-linear-gradient(90deg,#dc7c00 0,#dc7c00 8px,transparent 8px,transparent 12px)"></div>
+      Vrachtroutes 2027
     </label>`;
 }
 
@@ -1771,7 +1799,9 @@ function toggleLaag(naam, zichtbaar) {
     gewicht7500: gewicht7500LaagGroup,
     gewicht3500: gewicht3500LaagGroup,
     laadlos: laadLosLaagGroup,
-    voetgangers: voetgangersLaagGroup
+    voetgangers: voetgangersLaagGroup,
+    vaarroutes: vaarRoutesLaagGroup,
+    vrachtroutes: vrachtRoutesLaagGroup
   };
   const laag = lagen[naam];
   if (!laag) return;
