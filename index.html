@@ -716,6 +716,54 @@
     }
 
     /* ── Deel-knoppen ── */
+    /* ── Besparingsinzicht ── */
+    .besparing-blok {
+      margin: 0 1.4rem .85rem;
+      border-radius: var(--radius);
+      background: var(--white);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .besparing-header {
+      background: var(--brand-light);
+      border-left: 3px solid var(--brand);
+      padding: .6rem 1rem;
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--brand);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .besparing-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+    }
+    .besparing-cel {
+      padding: .85rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .besparing-cel:nth-child(odd) { border-right: 1px solid var(--border); }
+    .besparing-cel-label { font-size: .7rem; color: var(--muted); font-weight: 600; text-transform: uppercase; margin-bottom: .2rem; }
+    .besparing-cel-waarde { font-size: 1.05rem; font-weight: 700; color: var(--text); }
+    .besparing-cel-sub { font-size: .72rem; color: var(--muted); margin-top: .1rem; }
+    .besparing-besparing {
+      padding: .7rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem;
+    }
+    .besparing-besparing-tekst { font-size: .82rem; color: var(--muted); }
+    .besparing-besparing-waarde { font-size: 1rem; font-weight: 700; color: #3a8c57; white-space: nowrap; }
+    .besparing-indicatief {
+      padding: .4rem 1rem .6rem;
+      font-size: .7rem;
+      color: var(--muted);
+      font-style: italic;
+      border-top: 1px solid var(--border);
+    }
+
     .deel-knoppen {
       padding: 1rem 1.4rem 0;
       display: flex;
@@ -1152,6 +1200,8 @@
       <div class="sectielabel">Uitdagingen voor dit adres</div>
       <div class="uitdagingen-grid" id="uitdagingen-grid"></div>
     </div>
+
+    <div id="besparing-blok" style="display:none"></div>
 
     <div class="sectie-titel" id="alt-titel">Zo lever jij door na januari 2027.</div>
     <div id="alternatieven-lijst"></div>
@@ -2059,6 +2109,7 @@ function toonResultaat() {
 
   bouwTijdlijn(regels, isElektr || isLev);
   bouwUitdagingen();
+  bouwBesparingsBlok(regels);
   bouwResultaatKaart();
   bouwAlternatieven(regels);
   bouwDeelKnoppen(regels);
@@ -2341,6 +2392,73 @@ function bouwAlternatieven(regels) {
 }
 
 /* ── Deel-knoppen ── */
+/* ── Besparingsinzicht ── */
+function bouwBesparingsBlok(regels) {
+  const blok = document.getElementById('besparing-blok');
+  const a = regellogica.besparing_aannames;
+  if (!a || !geselecteerdVoertuig || !geselecteerdBrandstof) { blok.style.display = 'none'; return; }
+
+  const isLev      = geselecteerdVoertuig === 'lev';
+  const isElektr   = geselecteerdBrandstof === 'elektrisch';
+  const isDiesel   = geselecteerdBrandstof === 'diesel';
+  const isBenzine  = geselecteerdBrandstof === 'benzine';
+
+  if (isLev || isElektr) { blok.style.display = 'none'; return; }
+
+  // Huidige maandkosten (brandstof)
+  const kmPerMaand    = a.gemiddeld_km_per_levering * a.leveringen_per_dag * a.werkdagen_per_maand;
+  const kostenPerKm   = isDiesel ? a.kosten_diesel_per_km : (isBenzine ? a.kosten_benzine_per_km : 0);
+  const brandstofMnd  = Math.round(kmPerMaand * kostenPerKm);
+
+  // Boetes na 2027 bij doorgaan met hetzelfde voertuig (als er regels zijn)
+  const heeftBoetes   = regels.length > 0;
+  const boeteRisico   = heeftBoetes ? Math.round(a.boete_verwacht_per_maand * (regels[0]?.boete_euro || 150)) : 0;
+
+  // Beste alternatief: LEV lease (als gewicht past) of CityHub
+  const voertuig      = regellogica.voertuigtypes.find(v => v.id === geselecteerdVoertuig);
+  const geschiktLev   = !voertuig || (voertuig.max_gewicht_kg || 9999) <= 3500;
+  const levMnd        = a.lev_lease_per_maand + Math.round(kmPerMaand * a.kosten_elektrisch_per_km);
+  const cityhubMnd    = Math.round(a.cityhub_per_levering * a.leveringen_per_dag * a.werkdagen_per_maand);
+  const bestAlt       = geschiktLev ? levMnd : cityhubMnd;
+  const bestAltNaam   = geschiktLev ? 'LEV lease' : 'CityHub';
+
+  const totaalNu      = brandstofMnd;
+  const totaalNa2027  = brandstofMnd + boeteRisico;
+  const besparing     = totaalNa2027 - bestAlt;
+
+  const fmtEur = v => `€${v.toLocaleString('nl-NL')}`;
+
+  blok.style.display = 'block';
+  blok.innerHTML = `
+    <div class="besparing-blok">
+      <div class="besparing-header">💡 Besparingsinzicht</div>
+      <div class="besparing-grid">
+        <div class="besparing-cel">
+          <div class="besparing-cel-label">Nu (per maand)</div>
+          <div class="besparing-cel-waarde">${fmtEur(totaalNu)}</div>
+          <div class="besparing-cel-sub">brandstof ~${Math.round(kmPerMaand)} km</div>
+        </div>
+        <div class="besparing-cel">
+          <div class="besparing-cel-label">Na 2027 (zelfde voertuig)</div>
+          <div class="besparing-cel-waarde" style="color:${heeftBoetes ? '#8c2020' : 'var(--text)'}">${fmtEur(totaalNa2027)}</div>
+          <div class="besparing-cel-sub">${heeftBoetes ? `incl. boeterisico ${fmtEur(boeteRisico)}/mnd` : 'geen extra boete verwacht'}</div>
+        </div>
+        <div class="besparing-cel" style="border-bottom:none">
+          <div class="besparing-cel-label">Met ${bestAltNaam}</div>
+          <div class="besparing-cel-waarde">${fmtEur(bestAlt)}</div>
+          <div class="besparing-cel-sub">per maand (${a.leveringen_per_dag} lev/dag)</div>
+        </div>
+        <div class="besparing-cel" style="border-bottom:none">
+          <div class="besparing-cel-label">Potentiële besparing</div>
+          <div class="besparing-cel-waarde" style="color:#3a8c57">${besparing > 0 ? '~' + fmtEur(besparing) + '/mnd' : '—'}</div>
+          <div class="besparing-cel-sub">t.o.v. doorgaan na 2027</div>
+        </div>
+      </div>
+      <div class="besparing-besparing" style="display:none"></div>
+      <div class="besparing-indicatief">Indicatief — op basis van ${a.leveringen_per_dag} leveringen/dag, ${a.gemiddeld_km_per_levering} km/levering, ${a.werkdagen_per_maand} werkdagen/maand. Pas aannames aan in regellogica.json.</div>
+    </div>`;
+}
+
 function bouwDeelKnoppen(regels) {
   const voertuig  = regellogica.voertuigtypes.find(v => v.id === geselecteerdVoertuig);
   const brandstof = regellogica.brandstoftypes.find(b => b.id === geselecteerdBrandstof);

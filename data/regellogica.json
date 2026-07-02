@@ -7,6 +7,19 @@
       "Gemeente Utrecht beleid ZE-zone"
     ]
   },
+  "besparing_aannames": {
+    "_opmerking": "Indicatieve aannames — pas aan op jouw situatie. Getallen zijn gemiddelden voor stedelijke last-mile bezorging.",
+    "werkdagen_per_maand": 21,
+    "leveringen_per_dag": 6,
+    "gemiddeld_km_per_levering": 5,
+    "kosten_diesel_per_km": 0.20,
+    "kosten_benzine_per_km": 0.18,
+    "kosten_elektrisch_per_km": 0.03,
+    "boete_verwacht_per_maand": 4,
+    "lev_lease_per_maand": 200,
+    "cityhub_per_levering": 3.50,
+    "boot_per_levering": 8.00
+  },
   "voertuigtypes": [
     {
       "id": "bestelauto",
