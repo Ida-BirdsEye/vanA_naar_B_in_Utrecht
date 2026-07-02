@@ -1261,6 +1261,8 @@ let wijkenGeojson = null;
 let zeZoneGeojson = null;
 let vrachtZoneGeojson = null;
 let voetgangersGeojson = null;
+let vaarRoutesGeojson = null;
+let vrachtRoutesGeojson = null;
 
 // Gebruikersselectie
 let geselecteerdeRol = null;       // 'leverancier' | 'ontvanger'
@@ -1296,13 +1298,15 @@ let nominatimTimer = null;
 ══════════════════════════════════════════════════ */
 async function init() {
   try {
-    const [rl, wk, ze, vz, ll, vg] = await Promise.all([
+    const [rl, wk, ze, vz, ll, vg, vr, vvr] = await Promise.all([
       fetch('data/regellogica.json').then(r => r.json()),
       fetch('data/wijken_utrecht.geojson').then(r => r.json()),
       fetch('data/emissiezones_utrecht.geojson').then(r => r.json()),
       fetch('data/gewichtszones_utrecht.geojson').then(r => r.json()),
       fetch('data/laad_losplekken.geojson').then(r => r.json()),
       fetch('data/voetgangersgebied_utrecht.geojson').then(r => r.json()),
+      fetch('data/vaarroutes_binnenstad_utrecht.geojson').then(r => r.json()),
+      fetch('data/vrachtroutes_binnenstad_utrecht_2027.geojson').then(r => r.json()),
     ]);
     regellogica = rl;
     wijkenGeojson = wk;
@@ -1310,6 +1314,8 @@ async function init() {
     vrachtZoneGeojson = vz;
     laadLosGeojson = ll;
     voetgangersGeojson = vg;
+    vaarRoutesGeojson = vr;
+    vrachtRoutesGeojson = vvr;
 
     bouwHoofdKaart();
     bouwWijkKaart();
@@ -2790,14 +2796,17 @@ const ALTERNATIEF_CONFIG = {
   },
   cityhub: {
     label: '🏭 Via CityHub — jij levert af op Atoomweg 1',
-    voertuigIcoon: null, // gebruik geselecteerd voertuig
+    voertuigIcoon: null,
     hubLat: 52.0887, hubLon: 5.0721, hubNaam: 'CityHub',
     tweeStaps: true,
+    lastMileMode: 'cycle',
+    lastMileTekst: 'per bakfiets (CityHub)',
+    lastMileKleur: '#2d9b5a',
     alternatiefIcoon: '🚲',
     alternatiefLabel: 'CityHub bezorgt verder (bakfiets)',
     legenda: [
       { kleur: '#1a4f8a', tekst: 'Jij → CityHub' },
-      { kleur: '#2d9b5a', stippel: true, tekst: 'CityHub → bestemming (bakfiets)' },
+      { kleur: '#2d9b5a', stippel: true, tekst: '🚲 CityHub → bestemming (bakfiets)' },
     ],
   },
   boot: {
@@ -2805,11 +2814,16 @@ const ALTERNATIEF_CONFIG = {
     voertuigIcoon: null,
     hubLat: 52.0756, hubLon: 5.1189, hubNaam: 'HubKadeZuid',
     tweeStaps: true,
+    lastMileMode: 'foot',
+    lastMileTekst: 'te voet / per handkar',
+    lastMileKleur: '#7c6f3a',
+    showVaarroutes: true,
     alternatiefIcoon: '⛵',
     alternatiefLabel: 'Levering per schip',
     legenda: [
       { kleur: '#1a4f8a', tekst: 'Jij → HubKadeZuid' },
-      { kleur: '#1a6b8a', stippel: true, tekst: 'Schip → bestemming' },
+      { kleur: '#0ea5e9', tekst: '⛵ Vaarroute binnenstad' },
+      { kleur: '#7c6f3a', stippel: true, tekst: '🚶 Laatste stuk te voet / per handkar' },
     ],
   },
   ontheffing: {
@@ -2822,6 +2836,7 @@ const ALTERNATIEF_CONFIG = {
 
 let huidigAltId = null;
 let fase2ExtraLagen = [];
+let huidigLastMileM = null;
 
 async function toonAlternatiefOpKaart(altId) {
   // Open fase2 als nog dicht
@@ -2886,6 +2901,7 @@ async function toonAlternatiefRoute(altId) {
 
   if (!cfg.tweeStaps) {
     // ── Enkel traject (LEV of ontheffing) ──
+    huidigLastMileM = null;
     if (!huidigRouteCoords) return;
 
     const routeKleur = altId === 'ontheffing' ? '#f59e0b' : '#1a4f8a';
@@ -2917,11 +2933,28 @@ async function toonAlternatiefRoute(altId) {
     const hubMarker = L.marker([hubLat, hubLon], { icon: hubIcoonDiv, zIndexOffset: 300 }).addTo(hoofdKaart);
     fase2ExtraLagen.push(hubMarker);
 
-    // Bereken beide benen parallel
+    // Bereken been 1 (rijdend naar hub) en been 2 (last-mile met juist profiel)
+    const lastMileFetch = cfg.lastMileMode === 'foot'
+      ? fetchOSRMFoot(hubLon, hubLat, destLon, destLat)
+      : cfg.lastMileMode === 'cycle'
+        ? fetchOSRMCycle(hubLon, hubLat, destLon, destLat)
+        : fetchOSRM(hubLon, hubLat, destLon, destLat);
+
     const [route1, route2] = await Promise.all([
       fetchOSRM(startLon, startLat, hubLon, hubLat),
-      fetchOSRM(hubLon, hubLat, destLon, destLat),
+      lastMileFetch,
     ]);
+
+    // Sla last-mile afstand op
+    huidigLastMileM = route2?.distance ? Math.round(route2.distance) : null;
+
+    // Vaarroutes op de kaart (alleen bij boot)
+    if (cfg.showVaarroutes && vaarRoutesGeojson) {
+      const vaarLaag = L.geoJSON(vaarRoutesGeojson, {
+        style: { color: '#0ea5e9', weight: 2.5, opacity: .7 }
+      }).addTo(hoofdKaart);
+      fase2ExtraLagen.push(vaarLaag);
+    }
 
     // Been 1: gebruiker → hub (blauw, dik)
     if (route1) {
@@ -2932,14 +2965,31 @@ async function toonAlternatiefRoute(altId) {
       fase2ExtraLagen.push(routeLaag);
     }
 
-    // Been 2: hub → bestemming (groen/blauw, gestippeld)
-    const been2Kleur = altId === 'boot' ? '#1a6b8a' : '#2d9b5a';
+    // Been 2: last-mile, gestippeld in kleur passend bij modus
+    const been2Kleur = cfg.lastMileKleur || '#2d9b5a';
     if (route2) {
       const laag2 = L.geoJSON(route2.geometry, {
-        style: { color: been2Kleur, weight: 3, opacity: .85, dashArray: '8,5' }
+        style: { color: been2Kleur, weight: 3, opacity: .9, dashArray: '6,5' }
       }).addTo(hoofdKaart);
       fase2ExtraLagen.push(laag2);
     }
+
+    // Update legenda met werkelijke last-mile afstand
+    const lastMileAfstandStr = huidigLastMileM
+      ? (huidigLastMileM < 1000 ? `${huidigLastMileM}m` : `${(huidigLastMileM/1000).toFixed(1)}km`)
+      : '';
+    const legendaMetAfstand = cfg.legenda.map((l, i) => {
+      if (i === cfg.legenda.length - 1 && lastMileAfstandStr && cfg.lastMileTekst) {
+        return { ...l, tekst: l.tekst.split('(')[0].trim() + ` (~${lastMileAfstandStr})` };
+      }
+      return l;
+    });
+    legendaEl.innerHTML = legendaMetAfstand.map(l =>
+      `<div class="route-legenda-item">
+        <div class="route-legenda-lijn" style="${l.stippel ? `background:repeating-linear-gradient(90deg,${l.kleur} 0,${l.kleur} 6px,transparent 6px,transparent 10px)` : `background:${l.kleur}`}"></div>
+        <span>${l.tekst}</span>
+      </div>`
+    ).join('');
 
     // Kaart op beide benen fitten
     const alleCoords = [
@@ -2957,7 +3007,7 @@ async function toonAlternatiefRoute(altId) {
   }
 }
 
-/* ── OSRM helper ── */
+/* ── OSRM helpers ── */
 async function fetchOSRM(lon1, lat1, lon2, lat2) {
   try {
     const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
@@ -2966,6 +3016,30 @@ async function fetchOSRM(lon1, lat1, lon2, lat2) {
     return data.routes?.[0] || null;
   } catch(e) {
     console.warn('OSRM fout:', e);
+    return null;
+  }
+}
+
+async function fetchOSRMFoot(lon1, lat1, lon2, lat2) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/foot/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    const data = await res.json();
+    return data.routes?.[0] || null;
+  } catch(e) {
+    console.warn('OSRM voet fout:', e);
+    return null;
+  }
+}
+
+async function fetchOSRMCycle(lon1, lat1, lon2, lat2) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/bike/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    const data = await res.json();
+    return data.routes?.[0] || null;
+  } catch(e) {
+    console.warn('OSRM fiets fout:', e);
     return null;
   }
 }
@@ -3063,9 +3137,15 @@ function toonRouteInfoAlternatief(altId) {
 
   let extraInfo = '';
   if (altId === 'cityhub') {
-    extraInfo = `<div class="route-info-blok"><div class="route-info-label">🏭 Afstand CityHub</div><div class="route-info-waarde">${(afstCH/1000).toFixed(1)} km</div></div>`;
+    extraInfo = `<div class="route-info-blok"><div class="route-info-label">🏭 Hub → deur</div><div class="route-info-waarde">${(afstCH/1000).toFixed(1)} km</div></div>`;
   } else if (altId === 'boot') {
-    extraInfo = `<div class="route-info-blok"><div class="route-info-label">⛵ Afstand HubKadeZuid</div><div class="route-info-waarde">${(afstKZ/1000).toFixed(1)} km</div></div>`;
+    extraInfo = `<div class="route-info-blok"><div class="route-info-label">⛵ Hub → deur</div><div class="route-info-waarde">${(afstKZ/1000).toFixed(1)} km</div></div>`;
+  }
+  if (cfg.lastMileTekst) {
+    const lmStr = huidigLastMileM
+      ? (huidigLastMileM < 1000 ? `~${huidigLastMileM}m` : `~${(huidigLastMileM/1000).toFixed(1)}km`)
+      : '—';
+    extraInfo += `<div class="route-info-blok"><div class="route-info-label">🚶 Last-mile</div><div class="route-info-waarde" style="font-size:.78rem">${lmStr} ${cfg.lastMileTekst}</div></div>`;
   }
 
   document.getElementById('route-info-grid').innerHTML = `
