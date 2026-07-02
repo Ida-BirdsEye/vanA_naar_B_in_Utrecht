@@ -751,6 +751,20 @@
       font-family: inherit;
     }
 
+    .btn-euronorm {
+      border: 1.5px solid var(--border);
+      border-radius: 99px;
+      padding: .35rem .85rem;
+      font-size: .82rem;
+      background: var(--white);
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color .15s, background .15s;
+    }
+    .btn-euronorm:hover { border-color: var(--brand); background: var(--brand-light); }
+    .btn-euronorm.geselecteerd { border-color: var(--brand); background: var(--brand-light); color: var(--brand); font-weight: 700; }
+
     /* ══ FASE 2: Routeplanning ══ */
     .fase2-wrap {
       margin: 0 1.4rem 1rem;
@@ -1037,6 +1051,14 @@
     <div class="keuze-grid" id="brandstof-grid">
       <!-- Gevuld via JS -->
     </div>
+    <div id="euronorm-vraag" style="display:none;padding:.25rem 1.4rem .75rem">
+      <p style="font-size:.82rem;color:var(--muted);margin-bottom:.5rem">Welke euronorm heeft jouw voertuig?</p>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap" id="euronorm-grid">
+        <button class="btn-euronorm" data-norm="euro6" onclick="selecteerEuronorm('euro6', this)">Euro 6</button>
+        <button class="btn-euronorm" data-norm="euro5" onclick="selecteerEuronorm('euro5', this)">Euro 5 of ouder</button>
+        <button class="btn-euronorm" data-norm="onbekend" onclick="selecteerEuronorm('onbekend', this)">Weet ik niet</button>
+      </div>
+    </div>
   </div>
 
   <!-- ════════════════ STAP 3: AFLEVERADRES ════════════════ -->
@@ -1180,6 +1202,7 @@ let geselecteerdAdres = null;      // { lat, lon, naam } — afleveradres levera
 let geselecteerdVoertuig = null;
 let geselecteerdGewicht = null;
 let geselecteerdBrandstof = null;
+let geselecteerdEuronorm = null;   // 'euro5' | 'euro6' | null (alleen voor diesel/benzine)
 
 // Leaflet — hoofd-kaart (persistent)
 let hoofdKaart = null;
@@ -1633,7 +1656,26 @@ function bouwBrandstofKeuzes() {
 function selecteerBrandstof(id, el) {
   if (geselecteerdVoertuig === 'lev' && id !== 'elektrisch') return;
   geselecteerdBrandstof = id;
+  geselecteerdEuronorm = null;
   document.querySelectorAll('#brandstof-grid .keuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
+  el.classList.add('geselecteerd');
+  document.querySelectorAll('.btn-euronorm').forEach(k => k.classList.remove('geselecteerd'));
+
+  const euronormVraag = document.getElementById('euronorm-vraag');
+  if (id === 'diesel' || id === 'benzine') {
+    euronormVraag.style.display = 'block';
+    // Scroll naar de euronorm-vraag
+    setTimeout(() => euronormVraag.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  } else {
+    euronormVraag.style.display = 'none';
+    naarStap(3);
+    initStap3Adres();
+  }
+}
+
+function selecteerEuronorm(norm, el) {
+  geselecteerdEuronorm = norm;
+  document.querySelectorAll('.btn-euronorm').forEach(k => k.classList.remove('geselecteerd'));
   el.classList.add('geselecteerd');
   naarStap(3);
   initStap3Adres();
@@ -1799,28 +1841,36 @@ function bepaalToepasselijkeRegels() {
   const isBenzine = geselecteerdBrandstof === 'benzine';
   const isElektr  = geselecteerdBrandstof === 'elektrisch';
   const isLev     = geselecteerdVoertuig === 'lev';
+  // NDW-compatibele veldnaam: emission_class (euro6 = EURO_6)
+  const isEuro6   = geselecteerdEuronorm === 'euro6';
 
   if (isLev || isElektr) return [];
 
   const regels = [];
 
-  // Gewichtsbeperkingen — gelden op adressen binnen de gewichtszones
+  // Gewichtsbeperkingen
   if (maxGewichtZone !== null) {
     if (isVracht && isZwaar) {
-      // Voertuig >7500 kg verboden in zowel 7500- als 3500-kg-zone
       regels.push(regellogica.regels.find(r => r.id === 'vrachtauto_verbod_zwaar_2027'));
     }
     if (isVracht && isMiddel && maxGewichtZone <= 3500) {
-      // Voertuig 3500–7500 kg verboden alleen in de 3500-kg-zone
       regels.push(regellogica.regels.find(r => r.id === 'vrachtauto_verbod_middel_2027'));
     }
   }
 
-  // Zero-emissiezone — diesel/benzine
+  // Zero-emissiezone — euronorm bepaalt wanneer het ingaat
   if (inZEZone) {
-    if (isDiesel)  regels.push(regellogica.regels.find(r => r.id === 'ze_zone_diesel_2027'));
-    if (isBenzine) regels.push(regellogica.regels.find(r => r.id === 'ze_zone_benzine_2028'));
-    if (isDiesel || isBenzine) regels.push(regellogica.regels.find(r => r.id === 'venstertijden_2028'));
+    if (isDiesel) {
+      // Euro 6 diesel: een jaar uitstel (2028 i.p.v. 2027)
+      const regelId = isEuro6 ? 'ze_zone_diesel_euro6_2028' : 'ze_zone_diesel_2027';
+      regels.push(regellogica.regels.find(r => r.id === regelId));
+    }
+    if (isBenzine) {
+      regels.push(regellogica.regels.find(r => r.id === 'ze_zone_benzine_2028'));
+    }
+    if (isDiesel || isBenzine) {
+      regels.push(regellogica.regels.find(r => r.id === 'venstertijden_2028'));
+    }
   }
 
   return regels.filter(Boolean);
@@ -1841,9 +1891,11 @@ function toonResultaat() {
   const adresNaamKort = geselecteerdAdres
     ? geselecteerdAdres.naam.split(',').slice(0, 2).join(',').trim()
     : null;
+  const euronormLabel = geselecteerdEuronorm === 'euro6' ? 'Euro 6'
+    : geselecteerdEuronorm === 'euro5' ? 'Euro 5' : null;
   chips.innerHTML = `
     <span class="situatie-chip">${voertuig?.icoon} ${voertuig?.label || '—'}</span>
-    <span class="situatie-chip">${brandstof?.icoon} ${brandstof?.label || '—'}</span>
+    <span class="situatie-chip">${brandstof?.icoon} ${brandstof?.label || '—'}${euronormLabel ? ' · ' + euronormLabel : ''}</span>
     ${adresNaamKort ? `<span class="situatie-chip">📍 ${adresNaamKort}</span>` : ''}
   `;
 
@@ -2179,6 +2231,9 @@ function opnieuwStarten() {
   geselecteerdVoertuig = null;
   geselecteerdGewicht = null;
   geselecteerdBrandstof = null;
+  geselecteerdEuronorm = null;
+  document.getElementById('euronorm-vraag').style.display = 'none';
+  document.querySelectorAll('.btn-euronorm').forEach(k => k.classList.remove('geselecteerd'));
 
   document.querySelectorAll('.keuze-kaart, .rolkeuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
   document.getElementById('gewicht-vraag').classList.remove('zichtbaar');

@@ -2,28 +2,72 @@
   "_meta": {
     "versie": "1.0-dummy",
     "beschrijving": "Beslisboom voor Utrecht Logistiek Check. Regels zijn configureerbaar — geen codewijziging nodig om regels aan te passen.",
-    "bronnen": ["Challengebrief Utrecht Slimme Logistiek 2026", "Gemeente Utrecht beleid ZE-zone"]
+    "bronnen": [
+      "Challengebrief Utrecht Slimme Logistiek 2026",
+      "Gemeente Utrecht beleid ZE-zone"
+    ]
   },
-
   "voertuigtypes": [
-    { "id": "bestelauto", "label": "Bestelauto", "icoon": "🚐", "max_gewicht_kg": 3500 },
-    { "id": "vrachtauto", "label": "Vrachtauto", "icoon": "🚛", "vraag_gewicht": true },
-    { "id": "lev",        "label": "Bakfiets / LEV", "icoon": "🚲", "max_gewicht_kg": 250, "altijd_toegestaan": true },
-    { "id": "anders",     "label": "Anders", "icoon": "🚗" }
+    {
+      "id": "bestelauto",
+      "label": "Bestelauto",
+      "icoon": "🚐",
+      "max_gewicht_kg": 3500
+    },
+    {
+      "id": "vrachtauto",
+      "label": "Vrachtauto",
+      "icoon": "🚛",
+      "vraag_gewicht": true
+    },
+    {
+      "id": "lev",
+      "label": "Bakfiets / LEV",
+      "icoon": "🚲",
+      "max_gewicht_kg": 250,
+      "altijd_toegestaan": true
+    },
+    {
+      "id": "anders",
+      "label": "Anders",
+      "icoon": "🚗"
+    }
   ],
-
   "gewichtscategorieen": [
-    { "id": "licht",  "label": "Onder 3.500 kg",  "max_kg": 3500 },
-    { "id": "middel", "label": "3.500–7.500 kg",   "max_kg": 7500 },
-    { "id": "zwaar",  "label": "Boven 7.500 kg",   "max_kg": null }
+    {
+      "id": "licht",
+      "label": "Onder 3.500 kg",
+      "max_kg": 3500
+    },
+    {
+      "id": "middel",
+      "label": "3.500–7.500 kg",
+      "max_kg": 7500
+    },
+    {
+      "id": "zwaar",
+      "label": "Boven 7.500 kg",
+      "max_kg": null
+    }
   ],
-
   "brandstoftypes": [
-    { "id": "diesel",    "label": "Diesel",     "icoon": "⛽" },
-    { "id": "benzine",   "label": "Benzine",    "icoon": "⛽" },
-    { "id": "elektrisch","label": "Elektrisch", "icoon": "⚡", "altijd_toegestaan": true }
+    {
+      "id": "diesel",
+      "label": "Diesel",
+      "icoon": "⛽"
+    },
+    {
+      "id": "benzine",
+      "label": "Benzine",
+      "icoon": "⛽"
+    },
+    {
+      "id": "elektrisch",
+      "label": "Elektrisch",
+      "icoon": "⚡",
+      "altijd_toegestaan": true
+    }
   ],
-
   "zones": [
     {
       "id": "ze_zone",
@@ -54,75 +98,146 @@
       "uitleg": "Voertuigen zwaarder dan 3.500 kg mogen hier niet rijden. Bestelauto's tot 4.250 kg kunnen een ontheffing aanvragen voor laden en lossen."
     }
   ],
-
   "regels": [
     {
       "id": "vrachtauto_verbod_zwaar_2027",
       "naam": "Vrachtautoverbod (>7.500 kg)",
       "conditie": {
-        "voertuigtypes": ["vrachtauto"],
+        "voertuigtypes": [
+          "vrachtauto"
+        ],
         "gewicht_boven_kg": 7500,
-        "zones": ["vrachtautoverbod", "ze_zone"]
+        "zones": [
+          "vrachtautoverbod",
+          "ze_zone"
+        ]
       },
       "geldig_vanaf": "2027-01-01",
       "ernst": "rood",
       "boete_euro": 500,
       "uitleg": "Voertuigen zwaarder dan 7.500 kg mogen na 1 januari 2027 de aangewezen zone niet meer in. Dit geldt ook als je elektrisch rijdt.",
       "tijdlijn_bericht": "Jouw vrachtauto (>7.500 kg) mag deze zone niet meer in. Geen ontheffing mogelijk voor reguliere leveringen.",
-      "alternatief_aanbeveling": ["cityhub", "boot", "kleinere_voertuigen"]
+      "alternatief_aanbeveling": [
+        "cityhub",
+        "boot",
+        "kleinere_voertuigen"
+      ]
     },
     {
       "id": "vrachtauto_verbod_middel_2027",
       "naam": "Vrachtautoverbod (3.500–7.500 kg)",
       "conditie": {
-        "voertuigtypes": ["vrachtauto"],
+        "voertuigtypes": [
+          "vrachtauto"
+        ],
         "gewicht_boven_kg": 3500,
         "gewicht_max_kg": 7500,
-        "zones": ["vrachtautoverbod"]
+        "zones": [
+          "vrachtautoverbod"
+        ]
       },
       "geldig_vanaf": "2027-01-01",
       "ernst": "oranje",
       "boete_euro": 500,
       "uitleg": "Voertuigen tussen 3.500 en 7.500 kg mogen na 1 januari 2027 niet meer in de vrachtautoverbod-zone zonder ontheffing.",
       "tijdlijn_bericht": "Jouw voertuig valt onder het vrachtautoverbod. Ontheffing aanvragen is mogelijk.",
-      "alternatief_aanbeveling": ["ontheffing", "lev", "cityhub"]
+      "alternatief_aanbeveling": [
+        "ontheffing",
+        "lev",
+        "cityhub"
+      ]
     },
     {
       "id": "ze_zone_diesel_2027",
       "naam": "ZE-zone (diesel)",
       "conditie": {
-        "voertuigtypes": ["bestelauto", "vrachtauto"],
-        "brandstoftypes": ["diesel"],
-        "zones": ["ze_zone"]
+        "voertuigtypes": [
+          "bestelauto",
+          "vrachtauto"
+        ],
+        "brandstoftypes": [
+          "diesel"
+        ],
+        "zones": [
+          "ze_zone"
+        ]
       },
       "geldig_vanaf": "2027-01-01",
       "ernst": "oranje",
       "boete_euro": 150,
       "uitleg": "Dieselvoertuigen zijn niet meer toegestaan in de zero-emissiezone na 1 januari 2027 (afhankelijk van euronorm — Euro 5 en lager zijn eerder verboden).",
       "tijdlijn_bericht": "Jouw dieselvoertuig is niet meer toegestaan in de ZE-zone.",
-      "alternatief_aanbeveling": ["elektrisch_voertuig", "lev", "cityhub"]
+      "alternatief_aanbeveling": [
+        "elektrisch_voertuig",
+        "lev",
+        "cityhub"
+      ]
+    },
+    {
+      "id": "ze_zone_diesel_euro6_2028",
+      "naam": "ZE-zone (diesel Euro 6)",
+      "conditie": {
+        "voertuigtypes": [
+          "bestelauto",
+          "vrachtauto"
+        ],
+        "brandstoftypes": [
+          "diesel"
+        ],
+        "emission_class": "EURO_6",
+        "zones": [
+          "ze_zone"
+        ]
+      },
+      "geldig_vanaf": "2028-01-01",
+      "ernst": "oranje",
+      "boete_euro": 150,
+      "uitleg": "Euro 6-dieselvoertuigen krijgen een jaar uitstel in de zero-emissiezone — verbod gaat in per 1 januari 2028 (Euro 5 en lager: 1 januari 2027).",
+      "tijdlijn_bericht": "Jouw Euro 6-dieselvoertuig is niet meer toegestaan in de ZE-zone vanaf 2028.",
+      "alternatief_aanbeveling": [
+        "elektrisch_voertuig",
+        "lev",
+        "cityhub"
+      ]
     },
     {
       "id": "ze_zone_benzine_2028",
       "naam": "ZE-zone (benzine)",
       "conditie": {
-        "voertuigtypes": ["bestelauto", "vrachtauto"],
-        "brandstoftypes": ["benzine"],
-        "zones": ["ze_zone"]
+        "voertuigtypes": [
+          "bestelauto",
+          "vrachtauto"
+        ],
+        "brandstoftypes": [
+          "benzine"
+        ],
+        "zones": [
+          "ze_zone"
+        ]
       },
       "geldig_vanaf": "2028-01-01",
       "ernst": "oranje",
       "boete_euro": 150,
       "uitleg": "Benzinevoertuigen worden ook verboden in de zero-emissiezone, maar later dan diesel.",
       "tijdlijn_bericht": "Jouw benzinevoertuig is niet meer toegestaan in de ZE-zone.",
-      "alternatief_aanbeveling": ["elektrisch_voertuig", "lev", "cityhub"]
+      "alternatief_aanbeveling": [
+        "elektrisch_voertuig",
+        "lev",
+        "cityhub"
+      ]
     },
     {
       "id": "venstertijden_2028",
       "naam": "Venstertijden",
       "conditie": {
-        "voertuigtypes": ["bestelauto", "vrachtauto"],
-        "zones": ["ze_zone", "vrachtautoverbod"]
+        "voertuigtypes": [
+          "bestelauto",
+          "vrachtauto"
+        ],
+        "zones": [
+          "ze_zone",
+          "vrachtautoverbod"
+        ]
       },
       "geldig_vanaf": "2028-05-01",
       "ernst": "geel",
@@ -130,16 +245,20 @@
       "uitleg": "Buiten de vastgestelde tijdvensters mag je de binnenstad niet in voor leveringen. Alleen leveren tussen 07:00 en 11:00.",
       "tijdlijn_bericht": "Ook buiten de ZE-zone gelden venstertijden. Leveren mag alleen tussen 07:00–11:00.",
       "tijdvenster": "07:00–11:00",
-      "alternatief_aanbeveling": ["aanpassen_planning"]
+      "alternatief_aanbeveling": [
+        "aanpassen_planning"
+      ]
     }
   ],
-
   "hubs": [
     {
       "id": "cityhub",
       "naam": "CityHub Utrecht",
       "adres": "Atoomweg 1, Utrecht",
-      "coordinaten": [5.0721, 52.0887],
+      "coordinaten": [
+        5.0721,
+        52.0887
+      ],
       "icoon": "🏭",
       "omschrijving": "Stedelijk distributiecentrum op de Atoomweg. Jij levert je goederen daar af, zij bezorgen het laatste stuk emissievrij met bakfietsen of elektrische voertuigen. Geschikt voor pakketten en pallets.",
       "whatsapp": "31612345678",
@@ -152,7 +271,10 @@
       "id": "hubkadezuid",
       "naam": "HubKadeZuid",
       "adres": "Verlengde Hoogravenseweg 223, Utrecht",
-      "coordinaten": [5.1189, 52.0756],
+      "coordinaten": [
+        5.1189,
+        52.0756
+      ],
       "icoon": "⛵",
       "omschrijving": "Via HubKadeZuid kun je goederen per schip de binnenstad in laten varen. Geschikt voor grote volumes zoals rolcontainers. Het laatste stuk naar de deur gaat te voet of met een elektrisch voertuig.",
       "telefoon": "+31 30 000 0000",
@@ -162,7 +284,6 @@
       "geschikt_na_2027": true
     }
   ],
-
   "alternatieven": [
     {
       "id": "lev",
@@ -208,7 +329,6 @@
       "kosten_indicatief": "Gratis"
     }
   ],
-
   "uitleg_termen": {
     "ze_zone": "In de zero-emissiezone zijn alleen emissievrije voertuigen toegestaan. Elektrisch mag altijd, diesel en benzine niet meer vanaf de geldende datum voor jouw euronorm.",
     "vrachtautoverbod": "Voertuigen langer dan 10 meter of zwaarder dan 7.500 kg mogen na 1 januari 2027 de aangewezen zone niet meer in. Dit geldt ook als je elektrisch rijdt.",
