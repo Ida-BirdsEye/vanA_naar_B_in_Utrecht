@@ -487,6 +487,29 @@
       font-weight: 700;
       color: var(--brand);
     }
+    /* ── Uitdagingen-grid ── */
+    .uitdagingen-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: .75rem;
+      padding: 0 1.4rem .75rem;
+    }
+    .uitdaging-kaartje {
+      background: var(--white);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: .85rem 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: .4rem;
+    }
+    .uitdaging-kaartje.oranje { border-left: 4px solid #f59e0b; }
+    .uitdaging-kaartje.rood   { border-left: 4px solid #ef4444; }
+    .uitdaging-kaartje.blauw  { border-left: 4px solid #3b82f6; }
+    .uitdaging-icoon { font-size: 1.6rem; }
+    .uitdaging-naam  { font-size: .88rem; font-weight: 700; color: var(--text); }
+    .uitdaging-info  { font-size: .8rem; color: var(--muted); line-height: 1.4; }
+
     /* ── Actiekaarten (vervangt .alternatief-kaart) ── */
     .actiekaart {
       background: var(--white);
@@ -1010,6 +1033,11 @@
 
     <div class="sectielabel">Jouw tijdlijn</div>
     <div class="tijdlijn" id="tijdlijn"></div>
+
+    <div id="uitdagingen-wrap" style="display:none">
+      <div class="sectielabel">Uitdagingen voor dit adres</div>
+      <div class="uitdagingen-grid" id="uitdagingen-grid"></div>
+    </div>
 
     <div class="sectie-titel" id="alt-titel">Zo lever jij door na januari 2027.</div>
     <div id="alternatieven-lijst"></div>
@@ -1782,6 +1810,7 @@ function toonResultaat() {
         : `${voertuig?.label} op ${brandstof?.label?.toLowerCase()}${geselecteerdAdres ? ' — levering aan ' + geselecteerdAdres.naam.split(',')[0] : ' in Utrecht'}.`;
 
   bouwTijdlijn(regels, isElektr || isLev);
+  bouwUitdagingen();
   bouwResultaatKaart();
   bouwAlternatieven(regels);
   bouwDeelKnoppen(regels);
@@ -1790,6 +1819,69 @@ function toonResultaat() {
   updateProgress(4);
   initAdresInput();
   setTimeout(() => document.getElementById('stap-resultaat').scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+}
+
+/* ── Uitdagingen ── */
+function bouwUitdagingen() {
+  const wrap = document.getElementById('uitdagingen-wrap');
+  const grid = document.getElementById('uitdagingen-grid');
+  if (!wrap || !grid) return;
+
+  const lat = geselecteerdAdres?.lat, lon = geselecteerdAdres?.lon;
+  if (lat == null) { wrap.style.display = 'none'; return; }
+
+  const inZE    = isInZEZone(lat, lon);
+  const inVoet  = isInVoetgangersgebied(lat, lon);
+  const gewicht = getGewichtszone(lat, lon);
+
+  const uitdagingen = [];
+
+  if (inZE) {
+    uitdagingen.push({
+      icoon: '🕐', klasse: 'oranje',
+      naam: 'Venstertijden',
+      info: 'Vrij laden/lossen tot 11:00 en na 17:00 — buiten die tijden alleen kort stoppen.'
+    });
+    uitdagingen.push({
+      icoon: '🏛️', klasse: 'blauw',
+      naam: 'Historisch werfgebied',
+      info: 'Kades met smalle toegangen en ongelijke bestrating — niet altijd geschikt voor grote pallets of rolcontainers.'
+    });
+    uitdagingen.push({
+      icoon: '📦', klasse: 'oranje',
+      naam: 'Laad-/losdruk',
+      info: 'Schaarse laad-/losplaatsen in de binnenstad zijn vaak bezet — plan een alternatief stopmoment.'
+    });
+  }
+
+  if (inVoet) {
+    uitdagingen.push({
+      icoon: '🚴', klasse: 'oranje',
+      naam: 'Drukke looproute',
+      info: 'Voetgangers- en fietsstraten in de directe omgeving — rijd langzaam en let op passanten.'
+    });
+  }
+
+  if (gewicht !== null) {
+    uitdagingen.push({
+      icoon: '⚖️', klasse: 'rood',
+      naam: `Gewichtsbeperking ${gewicht >= 1000 ? gewicht / 1000 + ' ton' : gewicht + ' kg'}`,
+      info: `Voertuigen zwaarder dan ${gewicht >= 1000 ? gewicht / 1000 + ' ton' : gewicht + ' kg'} zijn niet toegestaan in dit gebied.`
+    });
+  }
+
+  if (uitdagingen.length === 0) {
+    wrap.style.display = 'none';
+    return;
+  }
+
+  grid.innerHTML = uitdagingen.map(u => `
+    <div class="uitdaging-kaartje ${u.klasse}">
+      <span class="uitdaging-icoon">${u.icoon}</span>
+      <span class="uitdaging-naam">${u.naam}</span>
+      <span class="uitdaging-info">${u.info}</span>
+    </div>`).join('');
+  wrap.style.display = 'block';
 }
 
 /* ── Tijdlijn ── */
