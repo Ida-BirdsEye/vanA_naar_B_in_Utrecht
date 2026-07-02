@@ -1207,6 +1207,7 @@
     <div id="alternatieven-lijst"></div>
 
     <div class="deel-knoppen">
+      <button class="btn-deel" id="btn-kopieer-link" onclick="kopieerShareLink()">🔗 Kopieer link</button>
       <a class="btn-deel" id="btn-mail-zelf" href="#">📧 Stuur naar mezelf</a>
       <a class="btn-deel" id="btn-mail-collega" href="#">📧 Stuur naar collega</a>
     </div>
@@ -2477,6 +2478,32 @@ function bouwBesparingsBlok(regels) {
     </div>`;
 }
 
+function bouwShareUrl() {
+  const p = new URLSearchParams();
+  if (geselecteerdeRol)    p.set('rol', geselecteerdeRol);
+  if (geselecteerdVoertuig) p.set('v', geselecteerdVoertuig);
+  if (geselecteerdGewicht)  p.set('g', geselecteerdGewicht);
+  if (geselecteerdBrandstof) p.set('b', geselecteerdBrandstof);
+  if (geselecteerdEuronorm)  p.set('e', geselecteerdEuronorm);
+  if (geselecteerdAdres) {
+    p.set('alat', geselecteerdAdres.lat.toFixed(5));
+    p.set('alon', geselecteerdAdres.lon.toFixed(5));
+    p.set('anaam', geselecteerdAdres.naam);
+  }
+  return `${location.origin}${location.pathname}?${p.toString()}`;
+}
+
+function kopieerShareLink() {
+  const url = bouwShareUrl();
+  navigator.clipboard.writeText(url).then(() => {
+    const btn = document.getElementById('btn-kopieer-link');
+    btn.textContent = '✅ Gekopieerd!';
+    setTimeout(() => { btn.textContent = '🔗 Kopieer link'; }, 2000);
+  }).catch(() => {
+    prompt('Kopieer deze link:', url);
+  });
+}
+
 function bouwDeelKnoppen(regels) {
   const voertuig  = regellogica.voertuigtypes.find(v => v.id === geselecteerdVoertuig);
   const brandstof = regellogica.brandstoftypes.find(b => b.id === geselecteerdBrandstof);
@@ -2484,8 +2511,9 @@ function bouwDeelKnoppen(regels) {
     ? `Vanaf 1 jan 2027: ❌ Actie vereist (${regels.map(r=>r.naam).join(', ')})`
     : '✅ Geen actie vereist op basis van jouw voertuig';
 
+  const shareUrl = bouwShareUrl();
   const body = encodeURIComponent(
-    `Jouw situatie:\n- Voertuig: ${voertuig?.label}\n- Brandstof: ${brandstof?.label}\n- Afleveradres: ${geselecteerdAdres?.naam || '—'}\n- Nu: ✅ Toegestaan\n- ${stap1}\n\nBekijk jouw check: https://utrecht-logistiek-check.up.railway.app/`
+    `Jouw situatie:\n- Voertuig: ${voertuig?.label}\n- Brandstof: ${brandstof?.label}\n- Afleveradres: ${geselecteerdAdres?.naam || '—'}\n- Nu: ✅ Toegestaan\n- ${stap1}\n\nBekijk jouw check: ${shareUrl}`
   );
   const onderwerp = encodeURIComponent('Mijn logistieke check Utrecht');
 
@@ -2591,8 +2619,61 @@ function opnieuwStarten() {
 /* ══════════════════════════════════════════════════
    DEMO MODUS (?demo=mark of ?demo=bulk)
 ══════════════════════════════════════════════════ */
+function herstelVanUrl(params) {
+  const rol      = params.get('rol');
+  const voertuig = params.get('v');
+  const gewicht  = params.get('g');
+  const brandstof = params.get('b');
+  const euronorm = params.get('e');
+  const alat     = parseFloat(params.get('alat'));
+  const alon     = parseFloat(params.get('alon'));
+  const anaam    = params.get('anaam');
+
+  if (rol) {
+    geselecteerdeRol = rol;
+    document.querySelector(`.rolkeuze-kaart[data-id="${rol}"]`)?.classList.add('geselecteerd');
+  }
+  if (voertuig) {
+    geselecteerdVoertuig = voertuig;
+    document.querySelector(`[data-id="${voertuig}"]`)?.classList.add('geselecteerd');
+    if (voertuig === 'lev') geselecteerdGewicht = 'licht';
+  }
+  if (gewicht && voertuig !== 'lev') {
+    geselecteerdGewicht = gewicht;
+    document.querySelector(`[data-id="${gewicht}"]`)?.classList.add('geselecteerd');
+  }
+  if (brandstof) {
+    geselecteerdBrandstof = brandstof;
+    document.querySelector(`#brandstof-grid [data-id="${brandstof}"]`)?.classList.add('geselecteerd');
+  }
+  if (euronorm) {
+    geselecteerdEuronorm = euronorm;
+    document.querySelector(`.btn-euronorm[data-norm="${euronorm}"]`)?.classList.add('geselecteerd');
+    document.getElementById('euronorm-vraag').style.display =
+      (brandstof === 'diesel' || brandstof === 'benzine') ? 'block' : 'none';
+  }
+  if (!isNaN(alat) && !isNaN(alon) && anaam) {
+    geselecteerdAdres = { lat: alat, lon: alon, naam: anaam };
+    const inp = document.getElementById('adres-input-stap3');
+    if (inp) inp.value = anaam;
+    const badge = document.getElementById('stap3-adres-badge');
+    if (badge) badge.innerHTML = `<span class="situatie-chip">📍 ${anaam}</span>`;
+  }
+
+  if (geselecteerdVoertuig && geselecteerdBrandstof && geselecteerdAdres) {
+    toonResultaat();
+  }
+}
+
 function checkDemoModus() {
   const params = new URLSearchParams(window.location.search);
+
+  // ── Herstel van gedeelde URL ──
+  if (params.has('v') || params.has('rol')) {
+    setTimeout(() => herstelVanUrl(params), 500);
+    return;
+  }
+
   const demo = params.get('demo');
   if (!demo) return;
 
