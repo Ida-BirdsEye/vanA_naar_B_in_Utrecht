@@ -2271,10 +2271,11 @@ function bouwAlternatieven(regels) {
 
   // Stat-data per alternatief: kostenPct = hoe goedkoop (hoger = goedkoper)
   const altStats = {
-    lev:        { kostenPct: 75, snelheidPct: 85, capPct: 20,  kostenLabel: '~€200/mnd',  snelheidLabel: 'Meteen inzetbaar',  capLabel: 'max 250 kg',       instap: '🟢', instapLabel: 'Direct uitproberen',  kleur: '#16a34a' },
-    cityhub:    { kostenPct: 60, snelheidPct: 55, capPct: 80,  kostenLabel: '€3,50/rit',  snelheidLabel: 'Volgende dag',      capLabel: 'Onbeperkt',        instap: '🟢', instapLabel: 'Direct contact',      kleur: '#e85d04' },
-    boot:       { kostenPct: 45, snelheidPct: 30, capPct: 95,  kostenLabel: '€8/lev.',    snelheidLabel: 'Inplannen nodig',   capLabel: '42 rolcontainers', instap: '🟡', instapLabel: 'Afspraak nodig',      kleur: '#0ea5e9' },
-    ontheffing: { kostenPct: 95, snelheidPct: 90, capPct: 80,  kostenLabel: 'Gratis',     snelheidLabel: 'Direct rijden',     capLabel: 'Eigen voertuig',   instap: '🟡', instapLabel: '1-2 weken aanvragen', kleur: '#6b7280' },
+    lev:        { kostenPct: 75, snelheidPct: 85, capPct: 20,  kostenLabel: '~€200/mnd',  snelheidLabel: 'Meteen inzetbaar',  capLabel: 'max 250 kg',   instap: '🟢', instapLabel: 'Direct uitproberen',  kleur: '#16a34a' },
+    cityhub:    { kostenPct: 60, snelheidPct: 55, capPct: 80,  kostenLabel: '€3,50/rit',  snelheidLabel: 'Volgende dag',      capLabel: 'Onbeperkt',    instap: '🟢', instapLabel: 'Direct contact',      kleur: '#e85d04' },
+    boot:       { kostenPct: 45, snelheidPct: 30, capPct: 95,  kostenLabel: '€8/lev.',    snelheidLabel: 'Inplannen nodig',   capLabel: '42 rolcont.',  instap: '🟡', instapLabel: 'Afspraak nodig',      kleur: '#0ea5e9' },
+    ontheffing: { kostenPct: 95, snelheidPct: 90, capPct: 80,  kostenLabel: 'Gratis',     snelheidLabel: 'Direct rijden',     capLabel: 'Eigen voert.', instap: '🟡', instapLabel: '1-2 weken aanvragen', kleur: '#6b7280' },
+    handkar:    { kostenPct: 98, snelheidPct: 40, capPct: 10,  kostenLabel: '~€100–300',  snelheidLabel: 'Looptempo',         capLabel: 'max 150 kg',   instap: '🟢', instapLabel: 'Direct inzetbaar',    kleur: '#7c6f3a' },
   };
 
   let eersteGeschikt = true;

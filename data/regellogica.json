@@ -120,6 +120,7 @@
       "alternatief_aanbeveling": [
         "cityhub",
         "boot",
+        "handkar",
         "kleinere_voertuigen"
       ],
       "bron": "Challengebrief Utrecht (indicatief — datum en boete te verifiëren)",
@@ -351,6 +352,17 @@
       "cta_url": "https://loket.digitaal.utrecht.nl",
       "geschikt_na_2027": true,
       "kosten_indicatief": "Gratis"
+    },
+    {
+      "id": "handkar",
+      "naam": "Handkar / steekwagen",
+      "icoon": "🛒",
+      "omschrijving": "Voor het laatste stuk van parkeerplaats of kade naar de deur: een handkar of steekwagen. Altijd toegestaan, geen emissie, geen zonebeperkingen. Geschikt voor kleine volumes tot ca. 150 kg.",
+      "cta_tekst": "Meer over last-mile opties",
+      "cta_url": "https://www.utrecht.nl/bereikbaarheid/zero-emissie-zone-logistiek/",
+      "geschikt_gewicht_max_kg": 150,
+      "geschikt_na_2027": true,
+      "kosten_indicatief": "Eenmalig ~€100–300"
     }
   ],
   "uitleg_termen": {
