@@ -1460,26 +1460,8 @@ function bouwHoofdKaart() {
 }
 
 function bouwWijkKaart() {
-  wijkenLaagGroup = L.layerGroup().addTo(hoofdKaart);
-
-  wijkLaag = L.geoJSON(wijkenGeojson, {
-    style: stijlWijk,
-    onEachFeature: (feature, laag) => {
-      const naam = feature.properties.wijk_naam;
-      laag.on('click', () => toggleWijk(naam, laag));
-      laag.on('mouseover', () => { if (!geselecteerdeWijken.includes(naam)) laag.setStyle({ fillOpacity: .25 }); });
-      laag.on('mouseout',  () => { if (!geselecteerdeWijken.includes(naam)) laag.setStyle(stijlWijk(feature)); });
-
-      const centroid = laag.getBounds().getCenter();
-      L.marker(centroid, {
-        icon: L.divIcon({
-          className: '',
-          html: `<div style="font-size:.72rem;font-weight:700;color:#1a4f8a;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none">${naam}</div>`,
-          iconAnchor: [40, 8]
-        })
-      }).addTo(wijkenLaagGroup);
-    }
-  }).addTo(wijkenLaagGroup);
+  // Wijklaag verwijderd — gebruiker voert nu een adres in i.p.v. een wijk te selecteren.
+  // wijkenGeojson blijft beschikbaar in geheugen voor eventuele echte wijkgrenzen (P1 punt 9).
 }
 
 function bouwAlleKaartLagen() {
@@ -1519,11 +1501,6 @@ function bouwLegendaControls() {
   const paneel = document.getElementById('kaart-legenda-paneel');
   paneel.innerHTML = `
     <h4>Kaartlagen</h4>
-    <label class="legenda-toggle-item">
-      <input type="checkbox" checked onchange="toggleLaag('wijken', this.checked)" />
-      <div class="legenda-kleur-dot" style="background:#1a4f8a;opacity:.6"></div>
-      Wijken Utrecht
-    </label>
     <label class="legenda-toggle-item">
       <input type="checkbox" checked onchange="toggleLaag('emissie', this.checked)" />
       <div class="legenda-kleur-dot" style="background:#e85d04;opacity:.7"></div>
