@@ -34,12 +34,24 @@
       "uitleg": "In de zero-emissiezone zijn alleen emissievrije voertuigen toegestaan. Elektrisch rijden mag altijd. Diesel en benzine worden gefaseerd verboden op basis van euronorm."
     },
     {
-      "id": "vrachtautoverbod",
-      "naam": "Vrachtautoverbod zone",
+      "id": "gewichtsbeperking_7500",
+      "naam": "Zone gewichtsbeperking 7,5 ton",
       "geojson": "data/gewichtszones_utrecht.geojson",
-      "kleur": "#9b2335",
-      "opaciteit": 0.15,
-      "uitleg": "In deze zone mogen voertuigen zwaarder dan 3.500 kg (of in sommige straten 7.500 kg) niet meer rijden na 1 januari 2027."
+      "filter": "max_gewicht_kg=7500",
+      "kleur": "#16a34a",
+      "opaciteit": 0.13,
+      "max_gewicht_kg": 7500,
+      "uitleg": "Voertuigen zwaarder dan 7.500 kg (totaalgewicht voertuig + lading) mogen hier niet rijden."
+    },
+    {
+      "id": "vrachtautoverbod_3500",
+      "naam": "Zone vrachtautoverbod (max 3,5 ton)",
+      "geojson": "data/gewichtszones_utrecht.geojson",
+      "filter": "max_gewicht_kg=3500",
+      "kleur": "#7c3aed",
+      "opaciteit": 0.13,
+      "max_gewicht_kg": 3500,
+      "uitleg": "Voertuigen zwaarder dan 3.500 kg mogen hier niet rijden. Bestelauto's tot 4.250 kg kunnen een ontheffing aanvragen voor laden en lossen."
     }
   ],
 

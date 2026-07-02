@@ -1186,7 +1186,9 @@ let hoofdKaart = null;
 let wijkLaag = null;
 let wijkenLaagGroup = null;
 let emissieLaagGroup = null;
-let gewichtsLaagGroup = null;
+let gewichtsLaagGroup = null;      // legacy alias, niet meer gebruikt
+let gewicht7500LaagGroup = null;
+let gewicht3500LaagGroup = null;
 let laadLosLaagGroup = null;
 let routeLaag = null;
 let laadLosMarkersLaag = null;
@@ -1462,14 +1464,18 @@ function bouwAlleKaartLagen() {
     style: { fillColor: '#e85d04', fillOpacity: .12, color: '#e85d04', weight: 1.5 }
   }).addTo(hoofdKaart);
 
-  gewichtsLaagGroup = L.geoJSON(vrachtZoneGeojson, {
-    style: f => ({
-      fillColor: f.properties.kleur || '#9b2335',
-      fillOpacity: .12,
-      color: f.properties.kleur || '#9b2335',
-      weight: 1.5
-    })
-  }).addTo(hoofdKaart);
+  const feat7500 = { type: 'FeatureCollection', features: vrachtZoneGeojson.features.filter(f => f.properties.max_gewicht_kg === 7500) };
+  const feat3500 = { type: 'FeatureCollection', features: vrachtZoneGeojson.features.filter(f => f.properties.max_gewicht_kg === 3500) };
+
+  gewicht7500LaagGroup = L.geoJSON(feat7500, {
+    style: { fillColor: '#16a34a', fillOpacity: .13, color: '#16a34a', weight: 1.5 }
+  }).bindPopup(l => `<b>${l.feature.properties.zone_naam}</b><br>Max ${l.feature.properties.max_gewicht_kg / 1000} ton<br><small>${l.feature.properties.toelichting}</small>`)
+    .addTo(hoofdKaart);
+
+  gewicht3500LaagGroup = L.geoJSON(feat3500, {
+    style: { fillColor: '#7c3aed', fillOpacity: .13, color: '#7c3aed', weight: 1.5 }
+  }).bindPopup(l => `<b>${l.feature.properties.zone_naam}</b><br>Max ${l.feature.properties.max_gewicht_kg / 1000} ton<br><small>${l.feature.properties.toelichting}</small>`)
+    .addTo(hoofdKaart);
 
   const laadIcoon = L.divIcon({
     className: '',
@@ -1501,9 +1507,14 @@ function bouwLegendaControls() {
       Emissiezones
     </label>
     <label class="legenda-toggle-item">
-      <input type="checkbox" checked onchange="toggleLaag('gewicht', this.checked)" />
-      <div class="legenda-kleur-dot" style="background:#9b2335;opacity:.7"></div>
-      Gewichtszones
+      <input type="checkbox" checked onchange="toggleLaag('gewicht7500', this.checked)" />
+      <div class="legenda-kleur-dot" style="background:#16a34a;opacity:.8"></div>
+      Max 7,5 ton
+    </label>
+    <label class="legenda-toggle-item">
+      <input type="checkbox" checked onchange="toggleLaag('gewicht3500', this.checked)" />
+      <div class="legenda-kleur-dot" style="background:#7c3aed;opacity:.8"></div>
+      Max 3,5 ton
     </label>
     <label class="legenda-toggle-item">
       <input type="checkbox" checked onchange="toggleLaag('laadlos', this.checked)" />
@@ -1513,7 +1524,13 @@ function bouwLegendaControls() {
 }
 
 function toggleLaag(naam, zichtbaar) {
-  const lagen = { wijken: wijkenLaagGroup, emissie: emissieLaagGroup, gewicht: gewichtsLaagGroup, laadlos: laadLosLaagGroup };
+  const lagen = {
+    wijken: wijkenLaagGroup,
+    emissie: emissieLaagGroup,
+    gewicht7500: gewicht7500LaagGroup,
+    gewicht3500: gewicht3500LaagGroup,
+    laadlos: laadLosLaagGroup
+  };
   const laag = lagen[naam];
   if (!laag) return;
   if (zichtbaar) hoofdKaart.addLayer(laag);
