@@ -403,6 +403,14 @@
       margin-bottom: .2rem;
     }
     .tijdlijn-bericht { font-size: .9rem; color: var(--text); line-height: 1.45; }
+    .tijdlijn-noot {
+      margin-top: .5rem;
+      font-size: .72rem;
+      color: var(--muted);
+      line-height: 1.4;
+      font-style: normal;
+    }
+    .indicatief-label { font-size: .75em; color: var(--muted); font-weight: 400; }
     .tijdlijn-countdown {
       display: inline-block;
       margin-top: .5rem;
@@ -1563,9 +1571,15 @@ function bouwZoneTijdlijn(zoneIds) {
       const bericht = geraakt.map(r =>
         `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>: ${r.tijdlijn_bericht}`
       ).join('<br>');
-      const boetes = geraakt.map(r => r.boete_euro ? `€${r.boete_euro}` : '').filter(Boolean);
+      const boetes = geraakt.map(r => {
+        if (!r.boete_euro) return '';
+        return `€${r.boete_euro}${r.boete_indicatief ? ' <span class="indicatief-label">(indicatief)</span>' : ''}`;
+      }).filter(Boolean);
       const boeteTekst = boetes.length ? `<br><small>Boete: ${boetes.join('/')} per overtreding</small>` : '';
-      html += tijdlijnItem(icoon, `status-${ernst}`, datumLabel, bericht + boeteTekst, deadline);
+      const brons = [...new Set(geraakt.map(r => r.bron).filter(Boolean))];
+      const datumOnzeker = geraakt.some(r => r.datum_geverifieerd === false);
+      const bronNoot = brons.length ? `Bron: ${brons.join(' / ')}${datumOnzeker ? ' — <em>datum indicatief, controleer in challengebrief</em>' : ''}` : null;
+      html += tijdlijnItem(icoon, `status-${ernst}`, datumLabel, bericht + boeteTekst, deadline, bronNoot);
     }
 
     // Overige regels op die datum (voertuig niet geraakt, of niets geselecteerd)
@@ -2152,9 +2166,15 @@ function bouwTijdlijn(regels, altijdOk) {
     const bericht = per2027.map(r =>
       `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>: ${r.tijdlijn_bericht}`
     ).join('<br>');
-    const boetes = per2027.map(r => r.boete_euro ? `€${r.boete_euro}` : '').filter(Boolean);
+    const boetes = per2027.map(r => {
+      if (!r.boete_euro) return '';
+      return `€${r.boete_euro}${r.boete_indicatief ? ' <span class="indicatief-label">(indicatief)</span>' : ''}`;
+    }).filter(Boolean);
     const boeteTekst = boetes.length ? ` — boete: ${boetes.join('/')} per overtreding` : '';
-    tl.innerHTML += tijdlijnItem(icoon, `status-${ernst}`, '1 januari 2027', bericht + boeteTekst, d2027);
+    const brons27 = [...new Set(per2027.map(r => r.bron).filter(Boolean))];
+    const datumOnzeker27 = per2027.some(r => r.datum_geverifieerd === false);
+    const bronNoot27 = brons27.length ? `Bron: ${brons27.join(' / ')}${datumOnzeker27 ? ' — <em>datum indicatief</em>' : ''}` : null;
+    tl.innerHTML += tijdlijnItem(icoon, `status-${ernst}`, '1 januari 2027', bericht + boeteTekst, d2027, bronNoot27);
   } else {
     tl.innerHTML += tijdlijnItem('✅', 'status-groen', '1 januari 2027', 'Geen nieuwe beperking voor jouw voertuig op deze datum.', null);
   }
@@ -2164,7 +2184,10 @@ function bouwTijdlijn(regels, altijdOk) {
     const bericht = alle2028.map(r =>
       `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>: ${r.tijdlijn_bericht}`
     ).join('<br>');
-    tl.innerHTML += tijdlijnItem('⚠️', 'status-geel', '1 mei 2028', bericht, d2028mei);
+    const brons28 = [...new Set(alle2028.map(r => r.bron).filter(Boolean))];
+    const datumOnzeker28 = alle2028.some(r => r.datum_geverifieerd === false);
+    const bronNoot28 = brons28.length ? `Bron: ${brons28.join(' / ')}${datumOnzeker28 ? ' — <em>datum indicatief</em>' : ''}` : null;
+    tl.innerHTML += tijdlijnItem('⚠️', 'status-geel', '1 mei 2028', bericht, d2028mei, bronNoot28);
   } else {
     tl.innerHTML += tijdlijnItem('✅', 'status-groen', '1 mei 2028', 'Geen nieuwe beperking op deze datum voor jouw situatie.', null);
   }

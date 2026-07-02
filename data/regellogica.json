@@ -121,7 +121,11 @@
         "cityhub",
         "boot",
         "kleinere_voertuigen"
-      ]
+      ],
+      "bron": "Challengebrief Utrecht (indicatief — datum en boete te verifiëren)",
+      "bron_url": null,
+      "datum_geverifieerd": false,
+      "boete_indicatief": true
     },
     {
       "id": "vrachtauto_verbod_middel_2027",
@@ -145,7 +149,11 @@
         "ontheffing",
         "lev",
         "cityhub"
-      ]
+      ],
+      "bron": "Challengebrief Utrecht (indicatief — datum en boete te verifiëren)",
+      "bron_url": null,
+      "datum_geverifieerd": false,
+      "boete_indicatief": true
     },
     {
       "id": "ze_zone_diesel_2027",
@@ -171,7 +179,11 @@
         "elektrisch_voertuig",
         "lev",
         "cityhub"
-      ]
+      ],
+      "bron": "NDW Emissiezones (ZE Utrecht, kenmerk gmb-2024-262530, publicatie 2026-06-29)",
+      "bron_url": "https://www.utrecht.nl/wonen-en-leven/gezonde-leefomgeving/luchtkwaliteit/milieuzone-en-zero-emissiezone",
+      "datum_geverifieerd": true,
+      "boete_indicatief": true
     },
     {
       "id": "ze_zone_diesel_euro6_2028",
@@ -198,7 +210,11 @@
         "elektrisch_voertuig",
         "lev",
         "cityhub"
-      ]
+      ],
+      "bron": "NDW Emissiezones (ZE Utrecht, kenmerk gmb-2024-262530, publicatie 2026-06-29)",
+      "bron_url": "https://www.utrecht.nl/wonen-en-leven/gezonde-leefomgeving/luchtkwaliteit/milieuzone-en-zero-emissiezone",
+      "datum_geverifieerd": true,
+      "boete_indicatief": true
     },
     {
       "id": "ze_zone_benzine_2028",
@@ -224,7 +240,11 @@
         "elektrisch_voertuig",
         "lev",
         "cityhub"
-      ]
+      ],
+      "bron": "Indicatief op basis van ZE Utrecht NDW-data — benzine niet expliciet in XML, datum aanname",
+      "bron_url": "https://www.utrecht.nl/wonen-en-leven/gezonde-leefomgeving/luchtkwaliteit/milieuzone-en-zero-emissiezone",
+      "datum_geverifieerd": false,
+      "boete_indicatief": true
     },
     {
       "id": "venstertijden_2028",
@@ -247,7 +267,11 @@
       "tijdvenster": "07:00–11:00",
       "alternatief_aanbeveling": [
         "aanpassen_planning"
-      ]
+      ],
+      "bron": "Challengebrief Utrecht (indicatief — datum 1 mei 2028 en tijdvenster 07:00–11:00 te verifiëren)",
+      "bron_url": null,
+      "datum_geverifieerd": false,
+      "boete_indicatief": true
     }
   ],
   "hubs": [
