@@ -1316,6 +1316,7 @@ let vaarRoutesGeojson = null;
 let vrachtRoutesGeojson = null;
 let vaarRoutesLaagGroup = null;
 let vrachtRoutesLaagGroup = null;
+let hubsLaagGroup = null;
 
 // Gebruikersselectie
 let geselecteerdeRol = null;       // 'leverancier' | 'ontvanger'
@@ -1567,7 +1568,7 @@ function selecteerAdresStap3(lat, lon, naam) {
 ══════════════════════════════════════════════════ */
 function bouwHoofdKaart() {
   hoofdKaart = L.map('hoofd-kaart', { zoomControl: true, attributionControl: false })
-    .setView([52.0920, 5.1100], 13);
+    .setView([52.0907, 5.1185], 14);
   L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 })
     .addTo(hoofdKaart);
   const ro = new ResizeObserver(() => hoofdKaart.invalidateSize());
@@ -1749,6 +1750,36 @@ function bouwAlleKaartLagen() {
     return `<b>${p.naam || 'Vrachtroute'}</b><br><small>Toegestane route voor vrachtverkeer na 2027</small>`;
   });
   // Standaard uit — togglebaar via legenda
+
+  const maakHubIcoon = (logoUrl, naam, kleur) => L.divIcon({
+    className: '',
+    html: `<div style="background:#fff;border:2.5px solid ${kleur};border-radius:10px;padding:3px;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;width:40px;height:40px">
+      <img src="${logoUrl}" width="30" height="30" style="object-fit:contain;border-radius:5px" onerror="this.style.display='none';this.parentNode.innerHTML='<span style=&quot;font-size:1.2rem&quot;>${naam[0]}</span>'" />
+    </div>`,
+    iconSize: [40, 40],
+    iconAnchor: [20, 40],
+    popupAnchor: [0, -42]
+  });
+
+  hubsLaagGroup = L.layerGroup([
+    L.marker([52.0887, 5.0721], {
+      icon: maakHubIcoon('https://logo.clearbit.com/cityhub.nl', 'CityHub', '#e85d04')
+    }).bindPopup(`
+      <b>CityHub Utrecht</b><br>
+      Atoomweg 1, Utrecht<br>
+      <small>Stedelijk distributiepunt — last-mile per bakfiets</small><br>
+      <a href="https://cityhub.nl" target="_blank" style="color:#e85d04">cityhub.nl →</a>
+    `),
+    L.marker([52.0756, 5.1189], {
+      icon: maakHubIcoon('https://logo.clearbit.com/hubkadezuid.nl', 'HubKadeZuid', '#0ea5e9')
+    }).bindPopup(`
+      <b>HubKadeZuid</b><br>
+      Verlengde Hoogravenseweg 223, Utrecht<br>
+      <small>Watergebonden distributie — levering per schip</small><br>
+      <a href="https://hubkadezuid.nl" target="_blank" style="color:#0ea5e9">hubkadezuid.nl →</a>
+    `)
+  ]);
+  // Standaard uit — togglebaar via legenda
 }
 
 function bouwLegendaControls() {
@@ -1789,6 +1820,11 @@ function bouwLegendaControls() {
       <input type="checkbox" onchange="toggleLaag('vrachtroutes', this.checked)" />
       <div class="legenda-kleur-dot" style="background:repeating-linear-gradient(90deg,#dc7c00 0,#dc7c00 8px,transparent 8px,transparent 12px)"></div>
       Vrachtroutes 2027
+    </label>
+    <label class="legenda-toggle-item">
+      <input type="checkbox" onchange="toggleLaag('hubs', this.checked)" />
+      <div class="legenda-kleur-dot" style="background:linear-gradient(135deg,#e85d04 50%,#0ea5e9 50%)"></div>
+      Hubs (CityHub / KadeZuid)
     </label>`;
 }
 
@@ -1801,7 +1837,8 @@ function toggleLaag(naam, zichtbaar) {
     laadlos: laadLosLaagGroup,
     voetgangers: voetgangersLaagGroup,
     vaarroutes: vaarRoutesLaagGroup,
-    vrachtroutes: vrachtRoutesLaagGroup
+    vrachtroutes: vrachtRoutesLaagGroup,
+    hubs: hubsLaagGroup
   };
   const laag = lagen[naam];
   if (!laag) return;
@@ -2625,7 +2662,7 @@ function opnieuwStarten() {
   if (hoofdKaart._hubMarkers) { hoofdKaart._hubMarkers.forEach(m => m.remove()); delete hoofdKaart._hubMarkers; }
   if (routeLaag) { routeLaag.remove(); routeLaag = null; }
   if (laadLosMarkersLaag) { laadLosMarkersLaag.remove(); laadLosMarkersLaag = null; }
-  hoofdKaart.setView([52.0920, 5.1100], 13);
+  hoofdKaart.setView([52.0907, 5.1185], 14);
 
   if (wijkLaag) {
     wijkLaag.eachLayer(l => l.setStyle(stijlWijk(l.feature)));
