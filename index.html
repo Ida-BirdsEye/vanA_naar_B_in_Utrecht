@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
 
   <style>
     /* ── Layout ── */
@@ -3100,23 +3101,36 @@ const ALTERNATIEF_CONFIG = {
     voertuigIcoon: null,
     hubLat: 52.0685, hubLon: 5.1175, hubNaam: 'HubKadeZuid',
     tweeStaps: true,
+    netwerkRouting: true,
+    netwerkGeojsonVar: 'vaarRoutesGeojson',
+    netwerkKleur: '#0ea5e9',
     lastMileMode: 'foot',
     lastMileTekst: 'te voet / per handkar',
     lastMileKleur: '#7c6f3a',
-    showVaarroutes: true,
     alternatiefIcoon: '⛵',
     alternatiefLabel: 'Levering per schip',
     legenda: [
       { kleur: '#1a4f8a', tekst: 'Jij → HubKadeZuid' },
-      { kleur: '#0ea5e9', tekst: '⛵ Vaarroute binnenstad' },
+      { kleur: '#0ea5e9', tekst: '⛵ Over water (vaarroute)' },
       { kleur: '#7c6f3a', stippel: true, tekst: '🚶 Laatste stuk te voet / per handkar' },
     ],
   },
   ontheffing: {
     label: '📋 Met ontheffing — tijdelijke oplossing',
     voertuigIcoon: null,
-    tweeStaps: false,
-    legenda: [{ kleur: '#f59e0b', tekst: 'Jouw route (met ontheffing)' }],
+    tweeStaps: true,
+    netwerkRouting: true,
+    netwerkGeojsonVar: 'vrachtRoutesGeojson',
+    netwerkKleur: '#f59e0b',
+    lastMileMode: 'foot',
+    lastMileTekst: 'te voet (laatste stuk)',
+    lastMileKleur: '#d97706',
+    alternatiefIcoon: null,
+    alternatiefLabel: 'Vrachtroute',
+    legenda: [
+      { kleur: '#f59e0b', tekst: '📋 Vrachtroute (met ontheffing)' },
+      { kleur: '#d97706', stippel: true, tekst: '🚶 Laatste stuk te voet' },
+    ],
   },
 };
 
@@ -3207,82 +3221,175 @@ async function toonAlternatiefRoute(altId) {
     toonRouteInfoAlternatief(altId);
 
   } else {
-    // ── Twee stappen (hub-route) ──
-    const { hubLat, hubLon, hubNaam, alternatiefIcoon } = cfg;
+    // ── Twee stappen: hub-route (CityHub) of netwerk-routing (boot/ontheffing) ──
+    const { hubLat, hubLon, alternatiefIcoon } = cfg;
 
-    // Gebruik de gedeelde hub-laag (zichtbaar maken als die uit staat)
-    schakelHubLaag(true);
+    if (cfg.netwerkRouting) {
+      // ── Netwerk-routing via vaarroutes of vrachtroutes ──
+      const geojsonVar = cfg.netwerkGeojsonVar === 'vaarRoutesGeojson' ? vaarRoutesGeojson : vrachtRoutesGeojson;
+      const netwerkKleur = cfg.netwerkKleur || '#0ea5e9';
+      const been2Kleur   = cfg.lastMileKleur || '#7c6f3a';
 
-    // Bereken been 1 (rijdend naar hub) en been 2 (last-mile met juist profiel)
-    const lastMileFetch = cfg.lastMileMode === 'foot'
-      ? fetchOSRMFoot(hubLon, hubLat, destLon, destLat)
-      : cfg.lastMileMode === 'cycle'
-        ? fetchOSRMCycle(hubLon, hubLat, destLon, destLat)
-        : fetchOSRM(hubLon, hubLat, destLon, destLat);
+      // Voor boot: been 1 is OSRM rijdend naar hub; voor ontheffing: start = startpositie
+      const entryPunt = (altId === 'boot')
+        ? [hubLat, hubLon]          // schip vertrekt van HubKadeZuid
+        : [startLat, startLon];     // vrachtwagen rijdt vrachtroute in vanuit start
 
-    const [route1, route2] = await Promise.all([
-      fetchOSRM(startLon, startLat, hubLon, hubLat),
-      lastMileFetch,
-    ]);
+      // Netwerk-routing langs het geojson-netwerk
+      const netwerkResultaat = geojsonVar ? routeLangsNetwerk(entryPunt, [destLat, destLon], geojsonVar) : null;
 
-    // Sla last-mile afstand op
-    huidigLastMileM = route2?.distance ? Math.round(route2.distance) : null;
+      if (!netwerkResultaat) {
+        // Foutmelding: bestemming te ver van netwerk
+        const labelEl2 = document.getElementById('alt-actief-label');
+        labelEl2.textContent = '⚠️ Bestemming ligt meer dan 2 km van het netwerk — kies een adres dichter bij de binnenstad.';
+        huidigLastMileM = null;
+        toonRouteInfoAlternatief(altId);
+        return;
+      }
 
-    // Vaarroutes op de kaart (alleen bij boot)
-    if (cfg.showVaarroutes && vaarRoutesGeojson) {
-      const vaarLaag = L.geoJSON(vaarRoutesGeojson, {
-        style: { color: '#0ea5e9', weight: 2.5, opacity: .7 }
+      const { coords: netwerkCoords, exitPunt, totalM: netwerkM } = netwerkResultaat;
+      // exitPunt = [lon, lat] — laatste punt op het netwerk
+
+      // Last-mile: van exitPunt naar bestemming (te voet)
+      const lastMileFetch = fetchOSRMFoot(exitPunt[0], exitPunt[1], destLon, destLat);
+
+      // Voor boot: ook been 0 = OSRM rijdend start→HubKadeZuid
+      const been0Fetch = (altId === 'boot')
+        ? fetchOSRM(startLon, startLat, hubLon, hubLat)
+        : Promise.resolve(null);
+
+      const [been0, lastMileRoute] = await Promise.all([been0Fetch, lastMileFetch]);
+
+      huidigLastMileM = lastMileRoute?.distance
+        ? Math.round(lastMileRoute.distance)
+        : Math.round(turf.distance(turf.point(exitPunt), turf.point([destLon, destLat]), { units: 'meters' }));
+
+      // Teken been 0 (alleen boot: rijdend naar hub)
+      if (altId === 'boot') {
+        schakelHubLaag(true);
+        const been0Coords = been0 ? been0.geometry.coordinates : [[startLon, startLat], [hubLon, hubLat]];
+        if (routeLaag) routeLaag.remove();
+        routeLaag = L.polyline(been0Coords.map(c => [c[1], c[0]]), {
+          color: '#1a4f8a', weight: 4, opacity: .9
+        }).addTo(hoofdKaart);
+        fase2ExtraLagen.push(routeLaag);
+      }
+
+      // Teken netwerk-been (water/vrachtroute)
+      const netwerkLaag = L.polyline(netwerkCoords.map(c => [c[1], c[0]]), {
+        color: netwerkKleur, weight: altId === 'boot' ? 3.5 : 4, opacity: .9
       }).addTo(hoofdKaart);
-      fase2ExtraLagen.push(vaarLaag);
-    }
+      fase2ExtraLagen.push(netwerkLaag);
 
-    // Been 1: gebruiker → hub (blauw, dik)
-    if (route1) {
-      if (routeLaag) routeLaag.remove();
-      routeLaag = L.geoJSON(route1.geometry, {
-        style: { color: '#1a4f8a', weight: 4, opacity: .9 }
-      }).addTo(hoofdKaart);
-      fase2ExtraLagen.push(routeLaag);
-    }
-
-    // Been 2: last-mile, gestippeld in kleur passend bij modus
-    const been2Kleur = cfg.lastMileKleur || '#2d9b5a';
-    if (route2) {
-      const laag2 = L.geoJSON(route2.geometry, {
-        style: { color: been2Kleur, weight: 3, opacity: .9, dashArray: '6,5' }
+      // Teken last-mile been (gestippeld)
+      const lastMileCoords = lastMileRoute
+        ? lastMileRoute.geometry.coordinates
+        : [exitPunt, [destLon, destLat]];
+      const laag2 = L.polyline(lastMileCoords.map(c => [c[1], c[0]]), {
+        color: been2Kleur, weight: 3, opacity: .9, dashArray: '6,5'
       }).addTo(hoofdKaart);
       fase2ExtraLagen.push(laag2);
+
+      // Legenda bijwerken met afstanden
+      const afstandStr = huidigLastMileM
+        ? (huidigLastMileM < 1000 ? `${huidigLastMileM}m` : `${(huidigLastMileM/1000).toFixed(1)}km`)
+        : '';
+      const netwerkAfstandStr = netwerkM < 1000 ? `${netwerkM}m` : `${(netwerkM/1000).toFixed(1)}km`;
+      // boot: legenda[0]=jij→hub, legenda[1]=netwerk, legenda[2]=last-mile
+      // ontheffing: legenda[0]=netwerk, legenda[1]=last-mile
+      const netwerkIdx = altId === 'boot' ? 1 : 0;
+      const lastMileIdx = cfg.legenda.length - 1;
+      const legMet = cfg.legenda.map((l, i) => {
+        if (i === netwerkIdx && netwerkAfstandStr) return { ...l, tekst: l.tekst + ` (~${netwerkAfstandStr})` };
+        if (i === lastMileIdx && afstandStr && i !== netwerkIdx) return { ...l, tekst: l.tekst.split('(')[0].trim() + ` (~${afstandStr})` };
+        return l;
+      });
+      legendaEl.innerHTML = legMet.map(l =>
+        `<div class="route-legenda-item">
+          <div class="route-legenda-lijn" style="${l.stippel ? `background:repeating-linear-gradient(90deg,${l.kleur} 0,${l.kleur} 6px,transparent 6px,transparent 10px)` : `background:${l.kleur}`}"></div>
+          <span>${l.tekst}</span>
+        </div>`
+      ).join('');
+
+      // Kaart fitten op alle lagen
+      const alleBounds = [[startLat, startLon]];
+      if (altId === 'boot') alleBounds.push([hubLat, hubLon]);
+      for (const c of netwerkCoords) alleBounds.push([c[1], c[0]]);
+      alleBounds.push([destLat, destLon]);
+      hoofdKaart.fitBounds(L.latLngBounds(alleBounds), { padding: [30, 30] });
+
+      // Animatie
+      const icoon1 = altId === 'boot' ? (geselecteerdVoertuig === 'vrachtauto' ? '🚛' : '🚐') : (geselecteerdVoertuig === 'vrachtauto' ? '🚛' : '🚐');
+      const icoon2 = altId === 'boot' ? '⛵' : '🚚';
+      const icoon3 = '🚶';
+
+      if (altId === 'boot') {
+        // Drie stappen: rijdend→hub, schip langs water, te voet
+        const been0Coords = been0 ? been0.geometry.coordinates : [[startLon, startLat], [hubLon, hubLat]];
+        setTimeout(() => animeerDrieStaps(been0Coords, netwerkCoords, lastMileCoords, icoon1, icoon2, icoon3), 400);
+      } else {
+        // Twee stappen: vrachtroute, dan te voet
+        setTimeout(() => animeerTweeStaps(netwerkCoords, lastMileCoords, icoon1, icoon3), 400);
+      }
+
+    } else {
+      // ── Standaard OSRM hub-route (CityHub) ──
+      schakelHubLaag(true);
+
+      const lastMileFetch = cfg.lastMileMode === 'foot'
+        ? fetchOSRMFoot(hubLon, hubLat, destLon, destLat)
+        : cfg.lastMileMode === 'cycle'
+          ? fetchOSRMCycle(hubLon, hubLat, destLon, destLat)
+          : fetchOSRM(hubLon, hubLat, destLon, destLat);
+
+      const [route1, route2] = await Promise.all([
+        fetchOSRM(startLon, startLat, hubLon, hubLat),
+        lastMileFetch,
+      ]);
+
+      huidigLastMileM = route2?.distance ? Math.round(route2.distance) : null;
+
+      if (route1) {
+        if (routeLaag) routeLaag.remove();
+        routeLaag = L.geoJSON(route1.geometry, {
+          style: { color: '#1a4f8a', weight: 4, opacity: .9 }
+        }).addTo(hoofdKaart);
+        fase2ExtraLagen.push(routeLaag);
+      }
+
+      const been2Kleur = cfg.lastMileKleur || '#2d9b5a';
+      if (route2) {
+        const laag2 = L.geoJSON(route2.geometry, {
+          style: { color: been2Kleur, weight: 3, opacity: .9, dashArray: '6,5' }
+        }).addTo(hoofdKaart);
+        fase2ExtraLagen.push(laag2);
+      }
+
+      const lastMileAfstandStr = huidigLastMileM
+        ? (huidigLastMileM < 1000 ? `${huidigLastMileM}m` : `${(huidigLastMileM/1000).toFixed(1)}km`)
+        : '';
+      const legendaMetAfstand = cfg.legenda.map((l, i) => {
+        if (i === cfg.legenda.length - 1 && lastMileAfstandStr && cfg.lastMileTekst) {
+          return { ...l, tekst: l.tekst.split('(')[0].trim() + ` (~${lastMileAfstandStr})` };
+        }
+        return l;
+      });
+      legendaEl.innerHTML = legendaMetAfstand.map(l =>
+        `<div class="route-legenda-item">
+          <div class="route-legenda-lijn" style="${l.stippel ? `background:repeating-linear-gradient(90deg,${l.kleur} 0,${l.kleur} 6px,transparent 6px,transparent 10px)` : `background:${l.kleur}`}"></div>
+          <span>${l.tekst}</span>
+        </div>`
+      ).join('');
+
+      const alleCoords = [[startLat, startLon], [hubLat, hubLon], [destLat, destLon]];
+      hoofdKaart.fitBounds(L.latLngBounds(alleCoords), { padding: [30, 30] });
+
+      const coords1 = route1 ? route1.geometry.coordinates : [[startLon, startLat],[hubLon, hubLat]];
+      const coords2 = route2 ? route2.geometry.coordinates : [[hubLon, hubLat],[destLon, destLat]];
+      const voertuigIcoon1 = geselecteerdVoertuig === 'vrachtauto' ? '🚛' : '🚐';
+      setTimeout(() => animeerTweeStaps(coords1, coords2, voertuigIcoon1, alternatiefIcoon), 400);
     }
 
-    // Update legenda met werkelijke last-mile afstand
-    const lastMileAfstandStr = huidigLastMileM
-      ? (huidigLastMileM < 1000 ? `${huidigLastMileM}m` : `${(huidigLastMileM/1000).toFixed(1)}km`)
-      : '';
-    const legendaMetAfstand = cfg.legenda.map((l, i) => {
-      if (i === cfg.legenda.length - 1 && lastMileAfstandStr && cfg.lastMileTekst) {
-        return { ...l, tekst: l.tekst.split('(')[0].trim() + ` (~${lastMileAfstandStr})` };
-      }
-      return l;
-    });
-    legendaEl.innerHTML = legendaMetAfstand.map(l =>
-      `<div class="route-legenda-item">
-        <div class="route-legenda-lijn" style="${l.stippel ? `background:repeating-linear-gradient(90deg,${l.kleur} 0,${l.kleur} 6px,transparent 6px,transparent 10px)` : `background:${l.kleur}`}"></div>
-        <span>${l.tekst}</span>
-      </div>`
-    ).join('');
-
-    // Kaart op beide benen fitten
-    const alleCoords = [
-      [startLat, startLon], [hubLat, hubLon], [destLat, destLon]
-    ];
-    hoofdKaart.fitBounds(L.latLngBounds(alleCoords), { padding: [30, 30] });
-
-    // Animatie in twee stappen
-    const coords1 = route1 ? route1.geometry.coordinates : [[startLon, startLat],[hubLon, hubLat]];
-    const coords2 = route2 ? route2.geometry.coordinates : [[hubLon, hubLat],[destLon, destLat]];
-    const voertuigIcoon1 = geselecteerdVoertuig === 'vrachtauto' ? '🚛' : '🚐';
-
-    setTimeout(() => animeerTweeStaps(coords1, coords2, voertuigIcoon1, alternatiefIcoon), 400);
     toonRouteInfoAlternatief(altId);
   }
 }
@@ -3322,6 +3429,123 @@ async function fetchOSRMCycle(lon1, lat1, lon2, lat2) {
     console.warn('OSRM fiets fout:', e);
     return null;
   }
+}
+
+/* ── Netwerk-routing helpers (Turf.js + Dijkstra) ── */
+
+function bouwNetwerkGraaf(geojson) {
+  const snapCoord = (c) => `${c[0].toFixed(6)},${c[1].toFixed(6)}`;
+  const nodes = new Map(); // key → [lon, lat]
+  const edges = [];        // { from, to, dist, coords }
+
+  for (const feature of geojson.features) {
+    const geom = feature.geometry;
+    const rings = geom.type === 'MultiLineString' ? geom.coordinates : [geom.coordinates];
+    for (const ring of rings) {
+      for (let i = 0; i < ring.length - 1; i++) {
+        const a = ring[i], b = ring[i + 1];
+        const ka = snapCoord(a), kb = snapCoord(b);
+        if (!nodes.has(ka)) nodes.set(ka, a);
+        if (!nodes.has(kb)) nodes.set(kb, b);
+        const segCoords = ring.slice(i, i + 2);
+        const dist = turf.distance(turf.point(a), turf.point(b), { units: 'meters' });
+        edges.push({ from: ka, to: kb, dist, coords: segCoords });
+        edges.push({ from: kb, to: ka, dist, coords: [...segCoords].reverse() });
+      }
+    }
+  }
+
+  // Adjacency list
+  const adj = new Map();
+  for (const e of edges) {
+    if (!adj.has(e.from)) adj.set(e.from, []);
+    adj.get(e.from).push({ to: e.to, dist: e.dist, coords: e.coords });
+  }
+  return { nodes, adj };
+}
+
+function snapNaarNetwerk(latlon, geojson) {
+  const pt = turf.point([latlon[1], latlon[0]]); // [lon, lat]
+  let bestDist = Infinity, bestSnap = null, bestNodeKey = null;
+
+  for (const feature of geojson.features) {
+    const geom = feature.geometry;
+    const lines = geom.type === 'MultiLineString' ? geom.coordinates : [geom.coordinates];
+    for (const line of lines) {
+      if (line.length < 2) continue;
+      const lineFeature = turf.lineString(line);
+      const snapped = turf.nearestPointOnLine(lineFeature, pt, { units: 'meters' });
+      const d = snapped.properties.dist;
+      if (d < bestDist) {
+        bestDist = d;
+        bestSnap = snapped.geometry.coordinates; // [lon, lat]
+        // Find nearest node on this segment index
+        const idx = snapped.properties.index;
+        const a = line[idx], b = line[Math.min(idx + 1, line.length - 1)];
+        const da = turf.distance(snapped, turf.point(a), { units: 'meters' });
+        const db = turf.distance(snapped, turf.point(b), { units: 'meters' });
+        const nearestNode = da <= db ? a : b;
+        bestNodeKey = `${nearestNode[0].toFixed(6)},${nearestNode[1].toFixed(6)}`;
+      }
+    }
+  }
+  return { snapPoint: bestSnap, nodeKey: bestNodeKey, distM: bestDist };
+}
+
+function routeLangsNetwerk(entryLatLon, destLatLon, geojson) {
+  const graaf = bouwNetwerkGraaf(geojson);
+  const { nodes, adj } = graaf;
+
+  const startSnap = snapNaarNetwerk(entryLatLon, geojson);
+  const destSnap  = snapNaarNetwerk(destLatLon, geojson);
+
+  if (!startSnap.nodeKey || !destSnap.nodeKey) return null;
+  if (startSnap.distM > 2000 || destSnap.distM > 2000) return null; // te ver van netwerk
+
+  // Dijkstra
+  const dist = new Map();
+  const prev = new Map();
+  const prevCoords = new Map();
+  const queue = [];
+
+  for (const k of nodes.keys()) dist.set(k, Infinity);
+  dist.set(startSnap.nodeKey, 0);
+  queue.push({ key: startSnap.nodeKey, d: 0 });
+
+  while (queue.length) {
+    queue.sort((a, b) => a.d - b.d);
+    const { key: u } = queue.shift();
+    if (!adj.has(u)) continue;
+    for (const edge of adj.get(u)) {
+      const nd = dist.get(u) + edge.dist;
+      if (nd < (dist.get(edge.to) ?? Infinity)) {
+        dist.set(edge.to, nd);
+        prev.set(edge.to, u);
+        prevCoords.set(edge.to, edge.coords);
+        queue.push({ key: edge.to, d: nd });
+      }
+    }
+  }
+
+  // Reconstruct path
+  const endKey = destSnap.nodeKey;
+  if (!dist.has(endKey) || dist.get(endKey) === Infinity) return null;
+
+  const allCoords = [];
+  let cur = endKey;
+  const segList = [];
+  while (prev.has(cur)) {
+    segList.unshift(prevCoords.get(cur));
+    cur = prev.get(cur);
+  }
+  for (const seg of segList) for (const c of seg) allCoords.push(c);
+
+  if (allCoords.length < 2) return null;
+
+  const exitPunt = allCoords[allCoords.length - 1]; // [lon, lat]
+  const totalM   = Math.round(dist.get(endKey));
+
+  return { coords: allCoords, exitPunt, totalM };
 }
 
 /* ── Animatie: enkel traject met alternatief voertuig ── */
@@ -3398,6 +3622,67 @@ function animeerTweeStaps(coords1, coords2, icoon1Tekst, icoon2Tekst) {
       const t = Math.min(elapsed / duur2, 1);
       const idx = Math.floor(t * (coords2.length - 1));
       const c = coords2[idx];
+      if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+      if (t < 1) animatieId = requestAnimationFrame(frame);
+    }
+  }
+  animatieId = requestAnimationFrame(frame);
+}
+
+/* ── Animatie: drie stappen (rijdend → hub, schip over water, te voet) ── */
+function animeerDrieStaps(coords1, coords2, coords3, icoon1Tekst, icoon2Tekst, icoon3Tekst) {
+  if (animatieId) cancelAnimationFrame(animatieId);
+  if (voertuigMarker) { voertuigMarker.remove(); voertuigMarker = null; }
+  document.getElementById('stopteken-popup').classList.remove('zichtbaar');
+
+  const maakIcoon = (tekst) => L.divIcon({
+    className: '',
+    html: `<div style="font-size:1.5rem;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4));transform:scaleX(-1)">${tekst}</div>`,
+    iconAnchor: [12, 12]
+  });
+
+  const duur1 = 1800, duur2 = 2200, duur3 = 1500, pauze = 500;
+  let startTs = null;
+  let fase = 'been1';
+
+  voertuigMarker = L.marker([coords1[0][1], coords1[0][0]], { icon: maakIcoon(icoon1Tekst), zIndexOffset: 500 }).addTo(hoofdKaart);
+
+  function frame(ts) {
+    if (!startTs) startTs = ts;
+    const elapsed = ts - startTs;
+
+    if (fase === 'been1') {
+      const t = Math.min(elapsed / duur1, 1);
+      const idx = Math.floor(t * (coords1.length - 1));
+      const c = coords1[idx];
+      if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+      if (t >= 1) { fase = 'pauze1'; startTs = ts; }
+      animatieId = requestAnimationFrame(frame);
+    } else if (fase === 'pauze1') {
+      if (elapsed >= pauze) {
+        if (voertuigMarker) voertuigMarker.remove();
+        voertuigMarker = L.marker([coords2[0][1], coords2[0][0]], { icon: maakIcoon(icoon2Tekst), zIndexOffset: 500 }).addTo(hoofdKaart);
+        fase = 'been2'; startTs = ts;
+      }
+      animatieId = requestAnimationFrame(frame);
+    } else if (fase === 'been2') {
+      const t = Math.min(elapsed / duur2, 1);
+      const idx = Math.floor(t * (coords2.length - 1));
+      const c = coords2[idx];
+      if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+      if (t >= 1) { fase = 'pauze2'; startTs = ts; }
+      animatieId = requestAnimationFrame(frame);
+    } else if (fase === 'pauze2') {
+      if (elapsed >= pauze) {
+        if (voertuigMarker) voertuigMarker.remove();
+        voertuigMarker = L.marker([coords3[0][1], coords3[0][0]], { icon: maakIcoon(icoon3Tekst), zIndexOffset: 500 }).addTo(hoofdKaart);
+        fase = 'been3'; startTs = ts;
+      }
+      animatieId = requestAnimationFrame(frame);
+    } else if (fase === 'been3') {
+      const t = Math.min(elapsed / duur3, 1);
+      const idx = Math.floor(t * (coords3.length - 1));
+      const c = coords3[idx];
       if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
       if (t < 1) animatieId = requestAnimationFrame(frame);
     }
