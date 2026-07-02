@@ -173,12 +173,12 @@
       color: var(--brand);
     }
     /* Voertuig-specifieke tinten */
-    .keuze-kaart[data-id="bestelauto"].geselecteerd { background: #fff4ec; border-color: #e85d04; }
-    .keuze-kaart[data-id="bestelauto"].geselecteerd::after { color: #e85d04; }
-    .keuze-kaart[data-id="vrachtauto"].geselecteerd { background: #fff0f0; border-color: #dc2626; }
-    .keuze-kaart[data-id="vrachtauto"].geselecteerd::after { color: #dc2626; }
-    .keuze-kaart[data-id="lev"].geselecteerd        { background: #f0faf2; border-color: #16a34a; }
-    .keuze-kaart[data-id="lev"].geselecteerd::after { color: #16a34a; }
+    .keuze-kaart[data-id="bestelauto"].geselecteerd { background: var(--brand-light); border-color: var(--brand); }
+    .keuze-kaart[data-id="bestelauto"].geselecteerd::after { color: var(--brand); }
+    .keuze-kaart[data-id="vrachtauto"].geselecteerd { background: var(--brand-light); border-color: var(--brand); }
+    .keuze-kaart[data-id="vrachtauto"].geselecteerd::after { color: var(--brand); }
+    .keuze-kaart[data-id="lev"].geselecteerd        { background: var(--brand-light); border-color: var(--brand); }
+    .keuze-kaart[data-id="lev"].geselecteerd::after { color: var(--brand); }
     .keuze-kaart .icoon { font-size: 3rem; display: block; margin-bottom: .5rem; }
     .keuze-kaart .label { font-size: .88rem; font-weight: 600; color: var(--text); line-height: 1.3; }
     .keuze-kaart.vol { grid-column: 1 / -1; flex-direction: row; gap: .75rem; padding: .75rem 1rem; text-align: left; min-height: auto; animation: none; }
@@ -221,10 +221,10 @@
       font-size: .8rem;
       font-weight: 700;
     }
-    .rolkeuze-kaart[data-id="leverancier"].geselecteerd { background: #fff4ec; border-color: #e85d04; }
-    .rolkeuze-kaart[data-id="leverancier"].geselecteerd::after { color: #e85d04; }
-    .rolkeuze-kaart[data-id="ontvanger"].geselecteerd   { background: #f0faf2; border-color: #16a34a; }
-    .rolkeuze-kaart[data-id="ontvanger"].geselecteerd::after { color: #16a34a; }
+    .rolkeuze-kaart[data-id="leverancier"].geselecteerd { background: var(--brand-light); border-color: var(--brand); }
+    .rolkeuze-kaart[data-id="leverancier"].geselecteerd::after { color: var(--brand); }
+    .rolkeuze-kaart[data-id="ontvanger"].geselecteerd   { background: var(--brand-light); border-color: var(--brand); }
+    .rolkeuze-kaart[data-id="ontvanger"].geselecteerd::after { color: var(--brand); }
     .rolkeuze-kaart .rol-icoon  { font-size: 3rem; }
     .rolkeuze-kaart .rol-label  { font-size: .95rem; font-weight: 700; color: var(--text); }
     .rolkeuze-kaart .rol-sub    { font-size: .78rem; color: var(--muted); line-height: 1.35; }
@@ -257,8 +257,8 @@
       flex-direction: column;
       gap: .35rem;
     }
-    .bereikbaar-kaartje.ok    { border-color: #16a34a; background: #f0faf2; }
-    .bereikbaar-kaartje.warn  { border-color: #f59e0b; background: #fffbeb; }
+    .bereikbaar-kaartje.ok    { border-color: #3a8c57; background: #f2f9f5; }
+    .bereikbaar-kaartje.warn  { border-color: #c49030; background: #fef9ef; }
     .bereikbaar-kaartje.nee   { border-color: #dc2626; background: #fff0f0; opacity: .75; }
     .bereikbaar-kaartje .bk-icoon { font-size: 1.8rem; }
     .bereikbaar-kaartje .bk-naam  { font-size: .82rem; font-weight: 700; color: var(--text); }
@@ -411,14 +411,14 @@
       padding: .25rem .6rem;
       border-radius: 20px;
     }
-    .countdown-groen  { background: #d4f5e2; color: #1a7a3c; }
-    .countdown-oranje { background: #fff0d4; color: #b45309; }
-    .countdown-rood   { background: #ffe0e0; color: #b91c1c; }
+    .countdown-groen  { background: #e6f4ec; color: #2d6a47; }
+    .countdown-oranje { background: #fef3e2; color: #8a5c1a; }
+    .countdown-rood   { background: #fdecea; color: #8c2020; }
 
-    .tijdlijn-item.status-rood   { border-left: 4px solid #dc2626; }
-    .tijdlijn-item.status-oranje { border-left: 4px solid #f59e0b; }
-    .tijdlijn-item.status-groen  { border-left: 4px solid #16a34a; }
-    .tijdlijn-item.status-geel   { border-left: 4px solid #ca8a04; }
+    .tijdlijn-item.status-rood   { border-left: 3px solid #c0392b; }
+    .tijdlijn-item.status-oranje { border-left: 3px solid #c49030; }
+    .tijdlijn-item.status-groen  { border-left: 3px solid #3a8c57; }
+    .tijdlijn-item.status-geel   { border-left: 3px solid #a07820; }
 
     /* ── Uitklapuitleg (termen) ── */
     .term {
@@ -506,9 +506,9 @@
       cursor: default;
       position: relative;
     }
-    .uitdaging-kaartje.oranje { border-color: #f59e0b; background: #fffbeb; color: #92400e; }
-    .uitdaging-kaartje.rood   { border-color: #ef4444; background: #fff1f1; color: #991b1b; }
-    .uitdaging-kaartje.blauw  { border-color: #3b82f6; background: #eff6ff; color: #1e40af; }
+    .uitdaging-kaartje.oranje { border-color: #c9a85c; background: #fdf8ee; color: #6b4c1a; }
+    .uitdaging-kaartje.rood   { border-color: #c08080; background: #fdf4f4; color: #6b2020; }
+    .uitdaging-kaartje.blauw  { border-color: #7da8cc; background: #f2f6fb; color: #2a4d6e; }
     .uitdaging-icoon { font-size: .95rem; }
     .uitdaging-naam  { font-weight: 600; }
     .uitdaging-tooltip {
@@ -2170,8 +2170,9 @@ function bouwTijdlijn(regels, altijdOk) {
   }
 }
 
-function tijdlijnItem(icoon, klasse, moment, bericht, deadline) {
+function tijdlijnItem(icoon, klasse, moment, bericht, deadline, noot) {
   const countdown = deadline ? countdownHtml(deadline) : '';
+  const nootHtml = noot ? `<div class="tijdlijn-noot">${noot}</div>` : '';
   return `
     <div class="tijdlijn-item ${klasse}">
       <div class="tijdlijn-status">${icoon}</div>
@@ -2179,6 +2180,7 @@ function tijdlijnItem(icoon, klasse, moment, bericht, deadline) {
         <div class="tijdlijn-moment">${moment}</div>
         <div class="tijdlijn-bericht">${bericht}</div>
         ${countdown}
+        ${nootHtml}
       </div>
     </div>`;
 }
