@@ -1828,6 +1828,15 @@ function bouwLegendaControls() {
     </label>`;
 }
 
+function schakelHubLaag(aan) {
+  if (!hubsLaagGroup) return;
+  if (aan) hoofdKaart.addLayer(hubsLaagGroup);
+  else hoofdKaart.removeLayer(hubsLaagGroup);
+  // Houd legenda-checkbox synchroon
+  const cb = document.querySelector('#kaart-legenda-paneel input[onchange*="hubs"]');
+  if (cb) cb.checked = aan;
+}
+
 function toggleLaag(naam, zichtbaar) {
   const lagen = {
     wijken: wijkenLaagGroup,
@@ -2383,15 +2392,8 @@ function bouwResultaatKaart() {
     hoofdKaart.fitBounds(hoofdKaart._resultaatLaag.getBounds(), { padding: [40, 40] });
   }
 
-  const hubIcoon = (tekst) => L.divIcon({
-    className: '',
-    html: `<div style="background:#1a4f8a;color:#fff;font-size:.7rem;font-weight:700;padding:.25rem .5rem;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${tekst}</div>`,
-    iconAnchor: [0, 0]
-  });
-  hoofdKaart._hubMarkers = [
-    L.marker([52.0887, 5.0721], { icon: hubIcoon('🏭 CityHub') }).addTo(hoofdKaart),
-    L.marker([52.0685, 5.1175], { icon: hubIcoon('⛵ HubKadeZuid') }).addTo(hoofdKaart),
-  ];
+  // Gebruik de gedeelde hub-laag i.p.v. losse markers
+  schakelHubLaag(true);
 }
 
 /* ── Alternatieven ── */
@@ -2659,7 +2661,7 @@ function opnieuwStarten() {
   document.getElementById('autocomplete-lijst').innerHTML = '';
 
   if (hoofdKaart._resultaatLaag) { hoofdKaart._resultaatLaag.remove(); delete hoofdKaart._resultaatLaag; }
-  if (hoofdKaart._hubMarkers) { hoofdKaart._hubMarkers.forEach(m => m.remove()); delete hoofdKaart._hubMarkers; }
+  schakelHubLaag(false);
   if (routeLaag) { routeLaag.remove(); routeLaag = null; }
   if (laadLosMarkersLaag) { laadLosMarkersLaag.remove(); laadLosMarkersLaag = null; }
   hoofdKaart.setView([52.0907, 5.1185], 14);
@@ -3208,14 +3210,8 @@ async function toonAlternatiefRoute(altId) {
     // ── Twee stappen (hub-route) ──
     const { hubLat, hubLon, hubNaam, alternatiefIcoon } = cfg;
 
-    // Hub-marker (prominent)
-    const hubIcoonDiv = L.divIcon({
-      className: '',
-      html: `<div style="background:#1a4f8a;color:#fff;font-size:.75rem;font-weight:700;padding:.3rem .6rem;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)">${cfg.alternatiefIcoon} ${hubNaam}</div>`,
-      iconAnchor: [0, 20]
-    });
-    const hubMarker = L.marker([hubLat, hubLon], { icon: hubIcoonDiv, zIndexOffset: 300 }).addTo(hoofdKaart);
-    fase2ExtraLagen.push(hubMarker);
+    // Gebruik de gedeelde hub-laag (zichtbaar maken als die uit staat)
+    schakelHubLaag(true);
 
     // Bereken been 1 (rijdend naar hub) en been 2 (last-mile met juist profiel)
     const lastMileFetch = cfg.lastMileMode === 'foot'
