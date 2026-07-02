@@ -1,0 +1,197 @@
+{
+  "type": "FeatureCollection",
+  "_meta": {
+    "bron_dummy": "Vereenvoudigde wijkpolygonen — geografisch gepositioneerd maar niet exacte CBS-grenzen",
+    "bron_echt": "https://opendata.cbs.nl (CBS wijkkaart) of https://maps.utrecht.nl",
+    "vervangen_door": "Download CBS wijkkaart Utrecht (GM0344) en filter op wijk_code"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "wijk_id": "WK034400",
+        "wijk_naam": "Binnenstad",
+        "gemeente_naam": "Utrecht",
+        "gemeente_code": "GM0344",
+        "in_ze_zone": true,
+        "in_vrachtautoverbod": true,
+        "kleur": "#1a4f8a"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.1065, 52.0875],
+          [5.1090, 52.0862],
+          [5.1135, 52.0855],
+          [5.1185, 52.0860],
+          [5.1230, 52.0875],
+          [5.1270, 52.0895],
+          [5.1290, 52.0920],
+          [5.1285, 52.0955],
+          [5.1260, 52.0975],
+          [5.1215, 52.0985],
+          [5.1160, 52.0982],
+          [5.1105, 52.0968],
+          [5.1060, 52.0945],
+          [5.1045, 52.0915],
+          [5.1055, 52.0890],
+          [5.1065, 52.0875]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "wijk_id": "WK034401",
+        "wijk_naam": "Lombok",
+        "gemeente_naam": "Utrecht",
+        "gemeente_code": "GM0344",
+        "in_ze_zone": true,
+        "in_vrachtautoverbod": false,
+        "kleur": "#1a4f8a"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.0820, 52.0840],
+          [5.0870, 52.0825],
+          [5.0940, 52.0820],
+          [5.1010, 52.0830],
+          [5.1055, 52.0855],
+          [5.1065, 52.0875],
+          [5.1045, 52.0915],
+          [5.1020, 52.0935],
+          [5.0980, 52.0945],
+          [5.0930, 52.0940],
+          [5.0875, 52.0920],
+          [5.0830, 52.0890],
+          [5.0810, 52.0865],
+          [5.0820, 52.0840]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "wijk_id": "WK034402",
+        "wijk_naam": "Dichterswijk",
+        "gemeente_naam": "Utrecht",
+        "gemeente_code": "GM0344",
+        "in_ze_zone": false,
+        "in_vrachtautoverbod": false,
+        "kleur": "#1a4f8a"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.0820, 52.0840],
+          [5.0875, 52.0820],
+          [5.0950, 52.0810],
+          [5.1030, 52.0818],
+          [5.1055, 52.0855],
+          [5.0940, 52.0820],
+          [5.0870, 52.0825],
+          [5.0820, 52.0840],
+          [5.0800, 52.0820],
+          [5.0810, 52.0795],
+          [5.0840, 52.0770],
+          [5.0900, 52.0755],
+          [5.0965, 52.0752],
+          [5.1025, 52.0760],
+          [5.1065, 52.0785],
+          [5.1075, 52.0818],
+          [5.1030, 52.0818],
+          [5.0800, 52.0820],
+          [5.0820, 52.0840]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "wijk_id": "WK034403",
+        "wijk_naam": "Wittevrouwen",
+        "gemeente_naam": "Utrecht",
+        "gemeente_code": "GM0344",
+        "in_ze_zone": false,
+        "in_vrachtautoverbod": false,
+        "kleur": "#1a4f8a"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.1215, 52.0985],
+          [5.1260, 52.0975],
+          [5.1310, 52.0965],
+          [5.1360, 52.0960],
+          [5.1400, 52.0970],
+          [5.1420, 52.0995],
+          [5.1410, 52.1025],
+          [5.1375, 52.1045],
+          [5.1325, 52.1050],
+          [5.1270, 52.1040],
+          [5.1225, 52.1015],
+          [5.1215, 52.0985]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "wijk_id": "WK034404",
+        "wijk_naam": "Vogelenbuurt",
+        "gemeente_naam": "Utrecht",
+        "gemeente_code": "GM0344",
+        "in_ze_zone": false,
+        "in_vrachtautoverbod": false,
+        "kleur": "#1a4f8a"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.1105, 52.0968],
+          [5.1160, 52.0982],
+          [5.1215, 52.0985],
+          [5.1225, 52.1015],
+          [5.1200, 52.1050],
+          [5.1150, 52.1070],
+          [5.1090, 52.1065],
+          [5.1040, 52.1045],
+          [5.1010, 52.1010],
+          [5.1020, 52.0980],
+          [5.1055, 52.0968],
+          [5.1105, 52.0968]
+        ]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "wijk_id": "WK034405",
+        "wijk_naam": "Overvecht",
+        "gemeente_naam": "Utrecht",
+        "gemeente_code": "GM0344",
+        "in_ze_zone": false,
+        "in_vrachtautoverbod": false,
+        "kleur": "#1a4f8a"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[
+          [5.1090, 52.1065],
+          [5.1150, 52.1070],
+          [5.1200, 52.1050],
+          [5.1260, 52.1060],
+          [5.1290, 52.1095],
+          [5.1275, 52.1140],
+          [5.1220, 52.1165],
+          [5.1150, 52.1170],
+          [5.1080, 52.1150],
+          [5.1040, 52.1110],
+          [5.1045, 52.1070],
+          [5.1090, 52.1065]
+        ]]
+      }
+    }
+  ]
+}

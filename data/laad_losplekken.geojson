@@ -1,0 +1,155 @@
+{
+  "type": "FeatureCollection",
+  "_meta": {
+    "bron_dummy": "Dummy laad/losplekken op echte Utrechtse adressen in de binnenstad",
+    "bron_echt": "https://www.utrecht.nl/ondernemen/vergunningen-en-regels/goederenvervoer/laden-en-lossen",
+    "vervangen_door": "Download officiële dataset gemeente Utrecht laad- en loszones",
+    "property_formaat": "Conform verwacht gemeente Utrecht open data formaat"
+  },
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL001",
+        "straat": "Oudegracht",
+        "huisnummer": "100",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 30,
+        "max_voertuig_kg": 3500,
+        "tijden_beschikbaar": "07:00-19:00",
+        "bijzonderheden": "Geen vrachtwagens. Alleen bestelbusjes.",
+        "coordinaten_label": "Oudegracht 100"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1140, 52.0905]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL002",
+        "straat": "Vredenburg",
+        "huisnummer": "40",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 20,
+        "max_voertuig_kg": 7500,
+        "tijden_beschikbaar": "06:00-11:00",
+        "bijzonderheden": "Alleen in de ochtenduren beschikbaar.",
+        "coordinaten_label": "Vredenburg 40"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1155, 52.0912]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL003",
+        "straat": "Lange Viestraat",
+        "huisnummer": "15",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 30,
+        "max_voertuig_kg": 7500,
+        "tijden_beschikbaar": "07:00-19:00",
+        "bijzonderheden": null,
+        "coordinaten_label": "Lange Viestraat 15"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1180, 52.0895]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL004",
+        "straat": "Wittevrouwenstraat",
+        "huisnummer": "22",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 15,
+        "max_voertuig_kg": 3500,
+        "tijden_beschikbaar": "07:00-18:00",
+        "bijzonderheden": "Let op: aslastbeperking 10 ton op Driftbrug.",
+        "coordinaten_label": "Wittevrouwenstraat 22"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1235, 52.0915]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL005",
+        "straat": "Potterstraat",
+        "huisnummer": "3",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 30,
+        "max_voertuig_kg": 3500,
+        "tijden_beschikbaar": "07:00-19:00",
+        "bijzonderheden": null,
+        "coordinaten_label": "Potterstraat 3"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1215, 52.0930]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL006",
+        "straat": "Breedstraat",
+        "huisnummer": "8",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 20,
+        "max_voertuig_kg": 3500,
+        "tijden_beschikbaar": "06:30-10:00",
+        "bijzonderheden": "Smalle straat, max breedte 2,2 meter.",
+        "coordinaten_label": "Breedstraat 8"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1205, 52.0935]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL007",
+        "straat": "Voorstraat",
+        "huisnummer": "60",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 30,
+        "max_voertuig_kg": 3500,
+        "tijden_beschikbaar": "07:00-19:00",
+        "bijzonderheden": "Wittevrouwenbrug: aslastbeperking 15 ton.",
+        "coordinaten_label": "Voorstraat 60"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1230, 52.0910]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "LL008",
+        "straat": "Nobelstraat",
+        "huisnummer": "12",
+        "wijk": "Binnenstad",
+        "max_laadtijd_min": 30,
+        "max_voertuig_kg": 7500,
+        "tijden_beschikbaar": "07:00-18:00",
+        "bijzonderheden": null,
+        "coordinaten_label": "Nobelstraat 12"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [5.1250, 52.0920]
+      }
+    }
+  ]
+}

@@ -1,0 +1,280 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --brand:       #1a4f8a;
+  --brand-light: #e8f0fa;
+  --accent:      #e85d04;
+  --text:        #1a1a2e;
+  --muted:       #5a5a72;
+  --border:      #d0d7e3;
+  --bg:          #f7f9fc;
+  --white:       #ffffff;
+  --radius:      10px;
+  --shadow:      0 2px 12px rgba(0,0,0,.08);
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+  padding: 2rem 1rem 4rem;
+}
+
+.wrapper {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+/* ── Header ── */
+header {
+  background: linear-gradient(135deg, #0d3060 0%, #1a4f8a 50%, #1a6b8a 100%);
+  color: var(--white);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 2rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,.18);
+  position: relative;
+}
+.header-inner { padding: 1.8rem 2rem 2rem; }
+header .eyebrow {
+  font-size: .78rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  opacity: .7;
+  margin-bottom: .5rem;
+}
+header h1 { font-size: 1.7rem; font-weight: 700; line-height: 1.25; margin-bottom: .5rem; }
+header p  { opacity: .85; font-size: .95rem; max-width: 56ch; }
+.header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: .5rem;
+}
+
+/* ── Navigation ── */
+nav.header-nav {
+  margin-top: 1rem;
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+}
+nav.header-nav a {
+  color: #fff;
+  opacity: .8;
+  text-decoration: none;
+  font-size: .82rem;
+  padding: .3rem .75rem;
+  border-radius: 5px;
+  border: 1px solid rgba(255,255,255,.35);
+  transition: opacity .15s;
+}
+nav.header-nav a:hover { opacity: 1; }
+
+/* ── Section cards ── */
+.section {
+  background: var(--white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+}
+.section-header {
+  background: var(--brand-light);
+  border-left: 4px solid var(--brand);
+  padding: .9rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+}
+.section-header .num {
+  background: var(--brand);
+  color: var(--white);
+  border-radius: 50%;
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .78rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.section-header h2 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--brand);
+}
+.section-body {
+  padding: 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+/* ── Form elements ── */
+label {
+  display: block;
+  font-size: .88rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: .35rem;
+}
+
+input[type="text"],
+input[type="password"],
+input[type="url"],
+input[type="email"],
+select,
+textarea {
+  width: 100%;
+  padding: .6rem .85rem;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  font-size: .92rem;
+  font-family: inherit;
+  color: var(--text);
+  background: var(--white);
+  transition: border-color .2s, box-shadow .2s;
+  appearance: none;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(26,79,138,.12);
+}
+textarea { resize: vertical; min-height: 80px; }
+
+/* ── Buttons ── */
+.btn-primary {
+  background: var(--brand);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: .75rem 1.8rem;
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  transition: background .2s;
+}
+.btn-primary:hover { background: #153d6e; }
+
+.btn-accent {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  padding: .75rem 1.8rem;
+  font-size: .95rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  transition: background .2s;
+}
+.btn-accent:hover { background: #c74e03; }
+
+/* ── Cards ── */
+.card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.5rem;
+}
+
+/* ── Tables ── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .9rem;
+}
+th {
+  background: var(--brand-light);
+  color: var(--brand);
+  font-weight: 700;
+  padding: .65rem 1rem;
+  text-align: left;
+  border-bottom: 2px solid var(--border);
+}
+td {
+  padding: .6rem 1rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #fafbfe; }
+tr.rank-1 td { background: #fffde7; }
+tr.rank-2 td { background: #f5f5f5; }
+tr.rank-3 td { background: #fdf3ef; }
+
+/* ── Badges ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: .2rem .6rem;
+  border-radius: 99px;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.badge-dh  { background: #fff3e0; color: #b45309; border: 1px solid #f9c66b; }
+.badge-utr { background: #e8f5e9; color: #2e7d32; border: 1px solid #81c784; }
+
+/* ── Alert boxes ── */
+.alert-success {
+  background: #e8f5e9;
+  border: 2px solid #4caf50;
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  color: #2e7d32;
+  margin-bottom: 1.5rem;
+}
+.alert-error {
+  background: #ffebee;
+  border: 2px solid #ef5350;
+  border-radius: var(--radius);
+  padding: 1rem 1.4rem;
+  color: #c62828;
+  margin-bottom: 1.5rem;
+}
+
+/* ── Detail fields ── */
+.detail-field {
+  margin-bottom: 1rem;
+}
+.detail-field .field-label {
+  font-size: .78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  margin-bottom: .25rem;
+}
+.detail-field .field-value {
+  font-size: .95rem;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+/* ── Logout link ── */
+.logout-link {
+  font-size: .8rem;
+  color: rgba(255,255,255,.65);
+  text-decoration: none;
+  padding: .2rem .5rem;
+  border-radius: 4px;
+  transition: color .15s;
+}
+.logout-link:hover { color: #fff; }
+
+/* ── Responsive ── */
+@media (max-width: 600px) {
+  body { padding: 1rem .75rem 3rem; }
+  .header-inner { padding: 1.2rem 1.2rem 1.4rem; }
+  header h1 { font-size: 1.35rem; }
+  .section-body { padding: 1rem; }
+  table { font-size: .8rem; }
+  th, td { padding: .45rem .65rem; }
+}

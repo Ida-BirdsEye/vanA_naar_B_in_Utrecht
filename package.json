@@ -1,0 +1,12 @@
+{
+  "name": "utrecht-logistiek-check",
+  "version": "1.0.0",
+  "description": "Utrecht Logistiek Check – standalone prototype (Hackathon Slimme Logistiek)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}

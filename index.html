@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Utrecht Logistiek Check</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    /* ── Layout ── */
+    body { background: var(--bg); }
+    .lc-wrap {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 0 0 4rem;
+    }
+
+    /* ── Header ── */
+    .lc-header {
+      background: linear-gradient(135deg, #0d3060 0%, #1a4f8a 50%, #1a6b8a 100%);
+      color: #fff;
+      padding: 1.2rem 1.4rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .lc-header h1 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin: 0;
+      flex: 1;
+    }
+    .lc-header p {
+      font-size: .8rem;
+      opacity: .8;
+      margin: .2rem 0 0;
+    }
+    .lc-logo { height: 32px; width: auto; flex-shrink: 0; }
+
+    /* ── Voortgangsbalk ── */
+    .progress-wrap {
+      background: var(--brand-light);
+      padding: .75rem 1.4rem .5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .progress-steps {
+      display: flex;
+      gap: 0;
+      counter-reset: step;
+    }
+    .progress-step {
+      flex: 1;
+      text-align: center;
+      font-size: .75rem;
+      color: var(--muted);
+      position: relative;
+    }
+    .progress-step::before {
+      counter-increment: step;
+      content: counter(step);
+      display: block;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--border);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: .75rem;
+      line-height: 24px;
+      margin: 0 auto .3rem;
+    }
+    .progress-step.actief::before {
+      background: var(--brand);
+      color: #fff;
+    }
+    .progress-step.klaar::before {
+      background: #2d9b5a;
+      color: #fff;
+      content: "✓";
+    }
+    .progress-step.actief { color: var(--brand); font-weight: 600; }
+    .progress-step.klaar { color: #2d9b5a; }
+
+    /* ── Stap-secties ── */
+    .stap { display: none; }
+    .stap.actief { display: block; }
+
+    /* ── Intro ── */
+    .intro-blok {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 1.2rem 1.4rem;
+    }
+    .intro-blok p {
+      margin: 0;
+      font-size: .95rem;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .intro-blok strong { color: var(--brand); }
+
+    /* ── Sectielabels ── */
+    .sectielabel {
+      font-size: .72rem;
+      font-weight: 700;
+      color: var(--brand);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      padding: 1rem 1.4rem .4rem;
+    }
+
+    /* ── Kaart ── */
+    #wijk-kaart {
+      height: 300px;
+      margin: 0 1.4rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .wijk-hint {
+      font-size: .8rem;
+      color: var(--muted);
+      padding: .5rem 1.4rem .8rem;
+    }
+
+    /* ── Keuzekaarten (voertuig / brandstof) ── */
+    .keuze-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem;
+      padding: .5rem 1.4rem 1rem;
+    }
+    .keuze-kaart {
+      background: var(--white);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem .8rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+      user-select: none;
+    }
+    .keuze-kaart:hover { border-color: var(--brand); box-shadow: var(--shadow); }
+    .keuze-kaart.geselecteerd {
+      border-color: var(--brand);
+      background: var(--brand-light);
+    }
+    .keuze-kaart .icoon { font-size: 2rem; display: block; margin-bottom: .4rem; }
+    .keuze-kaart .label { font-size: .9rem; font-weight: 600; color: var(--text); }
+    .keuze-kaart.vol { grid-column: 1 / -1; display: flex; align-items: center; gap: .75rem; padding: .75rem 1rem; text-align: left; }
+    .keuze-kaart.vol .icoon { font-size: 1.5rem; margin: 0; }
+
+    /* ── Extra vraag gewicht ── */
+    .extra-vraag {
+      margin: .5rem 1.4rem 0;
+      background: var(--brand-light);
+      border-left: 4px solid var(--brand);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 1rem;
+      display: none;
+    }
+    .extra-vraag.zichtbaar { display: block; }
+    .extra-vraag p { margin: 0 0 .6rem; font-size: .9rem; font-weight: 600; color: var(--brand); }
+
+    /* ── Navigatie-knoppen ── */
+    .nav-knoppen {
+      padding: 1rem 1.4rem;
+      display: flex;
+      gap: .75rem;
+    }
+    .btn-terug {
+      background: var(--white);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: var(--radius);
+      padding: .75rem 1.2rem;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-verder {
+      flex: 1;
+      background: var(--brand);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: .85rem 1.2rem;
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      transition: opacity .15s;
+    }
+    .btn-verder:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-resultaat {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: .85rem 1.2rem;
+      font-size: .95rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* ── Geselecteerde wijken badge ── */
+    .geselecteerde-wijken {
+      padding: 0 1.4rem .5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+    }
+    .wijk-badge {
+      background: var(--brand);
+      color: #fff;
+      border-radius: 20px;
+      padding: .25rem .75rem;
+      font-size: .8rem;
+      font-weight: 600;
+    }
+
+    /* ══════════════════════════════════════
+       RESULTAAT
+    ══════════════════════════════════════ */
+    .resultaat-header {
+      background: var(--white);
+      border-bottom: 1px solid var(--border);
+      padding: 1.1rem 1.4rem;
+    }
+    .resultaat-header h2 { margin: 0 0 .3rem; font-size: 1.05rem; color: var(--text); }
+    .resultaat-header p  { margin: 0; font-size: .85rem; color: var(--muted); }
+
+    /* ── Situatiesamenvatting ── */
+    .situatie-chips {
+      padding: .8rem 1.4rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+    .situatie-chip {
+      background: var(--brand-light);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: .3rem .8rem;
+      font-size: .8rem;
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    /* ── Tijdlijn ── */
+    .tijdlijn {
+      margin: 0 1.4rem 1.5rem;
+    }
+    .tijdlijn-item {
+      display: flex;
+      gap: 1rem;
+      padding: 1rem;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: .6rem;
+      position: relative;
+    }
+    .tijdlijn-status {
+      font-size: 1.5rem;
+      flex-shrink: 0;
+      margin-top: .1rem;
+    }
+    .tijdlijn-tekst { flex: 1; }
+    .tijdlijn-moment {
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      margin-bottom: .2rem;
+    }
+    .tijdlijn-bericht { font-size: .9rem; color: var(--text); line-height: 1.45; }
+    .tijdlijn-countdown {
+      display: inline-block;
+      margin-top: .5rem;
+      font-size: .78rem;
+      font-weight: 700;
+      padding: .25rem .6rem;
+      border-radius: 20px;
+    }
+    .countdown-groen  { background: #d4f5e2; color: #1a7a3c; }
+    .countdown-oranje { background: #fff0d4; color: #b45309; }
+    .countdown-rood   { background: #ffe0e0; color: #b91c1c; }
+
+    .tijdlijn-item.status-rood   { border-left: 4px solid #dc2626; }
+    .tijdlijn-item.status-oranje { border-left: 4px solid #f59e0b; }
+    .tijdlijn-item.status-groen  { border-left: 4px solid #16a34a; }
+    .tijdlijn-item.status-geel   { border-left: 4px solid #ca8a04; }
+
+    /* ── Uitklapuitleg (termen) ── */
+    .term {
+      text-decoration: underline dotted;
+      color: var(--brand);
+      cursor: pointer;
+    }
+    .uitleg-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 1000;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .uitleg-modal.open { display: flex; }
+    .uitleg-blok {
+      background: var(--white);
+      border-radius: var(--radius) var(--radius) 0 0;
+      padding: 1.5rem 1.4rem 2rem;
+      max-width: 520px;
+      width: 100%;
+    }
+    .uitleg-blok h3 { margin: 0 0 .75rem; font-size: 1rem; color: var(--brand); }
+    .uitleg-blok p  { margin: 0; font-size: .9rem; line-height: 1.55; color: var(--text); }
+    .uitleg-blok .sluiten {
+      float: right;
+      background: none;
+      border: none;
+      font-size: 1.2rem;
+      cursor: pointer;
+      color: var(--muted);
+      margin: -.5rem -.5rem 0 0;
+    }
+
+    /* ── Kaart resultaat ── */
+    #resultaat-kaart {
+      height: 260px;
+      margin: 0 1.4rem 1.5rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .kaart-legenda {
+      padding: .5rem 1.4rem 1.2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: .5rem;
+    }
+    .legenda-item {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      font-size: .78rem;
+      color: var(--muted);
+    }
+    .legenda-kleur {
+      width: 16px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    /* ── Alternatieven ── */
+    .sectie-titel {
+      background: var(--brand-light);
+      border-left: 4px solid var(--brand);
+      padding: .6rem 1rem;
+      margin: 0 1.4rem .75rem;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      font-size: .9rem;
+      font-weight: 700;
+      color: var(--brand);
+    }
+    .alternatief-kaart {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+      margin: 0 1.4rem .6rem;
+      display: flex;
+      gap: .75rem;
+      align-items: flex-start;
+    }
+    .alternatief-icoon { font-size: 1.4rem; flex-shrink: 0; }
+    .alternatief-body { flex: 1; }
+    .alternatief-naam { font-weight: 700; font-size: .95rem; color: var(--text); margin-bottom: .2rem; }
+    .alternatief-sub  { font-size: .82rem; color: var(--muted); margin-bottom: .6rem; line-height: 1.4; }
+    .alternatief-kosten {
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--brand);
+      background: var(--brand-light);
+      display: inline-block;
+      padding: .2rem .6rem;
+      border-radius: 20px;
+      margin-bottom: .6rem;
+    }
+    .btn-cta {
+      display: block;
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      padding: .65rem 1rem;
+      font-size: .88rem;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+      text-decoration: none;
+    }
+    .alternatief-kaart.niet-geschikt { opacity: .55; }
+    .alternatief-kaart.actief-alt {
+      border-color: var(--brand);
+      border-width: 2px;
+      box-shadow: 0 0 0 3px rgba(26,79,138,.12);
+    }
+    .niet-geschikt-label {
+      font-size: .75rem;
+      color: #dc2626;
+      font-weight: 600;
+      margin-bottom: .4rem;
+    }
+    .btn-toon-kaart {
+      display: block;
+      width: 100%;
+      background: var(--white);
+      border: 1.5px solid var(--brand);
+      border-radius: var(--radius);
+      padding: .55rem 1rem;
+      font-size: .85rem;
+      font-weight: 700;
+      color: var(--brand);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+      margin-top: .5rem;
+      transition: background .15s;
+    }
+    .btn-toon-kaart:hover { background: var(--brand-light); }
+    .btn-toon-kaart.actief { background: var(--brand); color: #fff; }
+
+    /* Actieve alternatief label in fase2 */
+    .alt-actief-label {
+      display: none;
+      background: var(--brand);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: .5rem .9rem;
+      font-size: .82rem;
+      font-weight: 700;
+      margin-bottom: .75rem;
+      align-items: center;
+      gap: .5rem;
+    }
+    .alt-actief-label.zichtbaar { display: flex; }
+
+    /* Route legenda in fase2 */
+    .route-legenda {
+      display: flex;
+      gap: .75rem;
+      flex-wrap: wrap;
+      margin-top: .5rem;
+      font-size: .75rem;
+      color: var(--muted);
+    }
+    .route-legenda-item { display: flex; align-items: center; gap: .3rem; }
+    .route-legenda-lijn {
+      width: 24px; height: 3px; border-radius: 2px; flex-shrink: 0;
+    }
+
+    /* ── Deel-knoppen ── */
+    .deel-knoppen {
+      padding: 1rem 1.4rem 0;
+      display: flex;
+      gap: .6rem;
+    }
+    .btn-deel {
+      flex: 1;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .7rem .5rem;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+      text-decoration: none;
+    }
+    .meer-info {
+      text-align: center;
+      padding: 1.2rem 1.4rem 0;
+      font-size: .82rem;
+      color: var(--muted);
+    }
+    .meer-info a { color: var(--brand); }
+
+    /* ── Opnieuw starten ── */
+    .opnieuw-wrap {
+      text-align: center;
+      padding: 1.2rem 1.4rem;
+    }
+    .btn-opnieuw {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .6rem 1.4rem;
+      font-size: .85rem;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    /* ══ FASE 2: Routeplanning ══ */
+    .fase2-wrap {
+      margin: 0 1.4rem 1rem;
+    }
+    .fase2-toggle {
+      width: 100%;
+      background: var(--white);
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: .9rem 1.2rem;
+      font-size: .95rem;
+      font-weight: 700;
+      color: var(--brand);
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: border-color .15s, background .15s;
+    }
+    .fase2-toggle:hover { border-color: var(--brand); background: var(--brand-light); }
+    .fase2-toggle.open  { border-style: solid; background: var(--brand-light); border-radius: var(--radius) var(--radius) 0 0; }
+
+    .fase2-inhoud {
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 var(--radius) var(--radius);
+      padding: 1rem;
+    }
+
+    /* Adresinvoer */
+    .adres-label {
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      margin-bottom: .4rem;
+    }
+    .adres-veld-wrap { position: relative; }
+    #adres-input {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: .75rem 1rem;
+      font-size: .95rem;
+      font-family: inherit;
+      color: var(--text);
+      outline: none;
+      transition: border-color .15s;
+    }
+    #adres-input:focus { border-color: var(--brand); }
+
+    .autocomplete-lijst {
+      position: absolute;
+      top: 100%;
+      left: 0; right: 0;
+      background: var(--white);
+      border: 1px solid var(--border);
+      border-top: none;
+      border-radius: 0 0 var(--radius) var(--radius);
+      box-shadow: var(--shadow);
+      z-index: 999;
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    .autocomplete-item {
+      padding: .65rem 1rem;
+      font-size: .88rem;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+    }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover { background: var(--brand-light); }
+    .autocomplete-loading {
+      padding: .6rem 1rem;
+      font-size: .85rem;
+      color: var(--muted);
+    }
+
+    /* Fase 2 kaart */
+    #fase2-kaart {
+      height: 280px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+
+    /* Route info blokken */
+    .route-info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .5rem;
+      margin-top: .75rem;
+    }
+    .route-info-blok {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .6rem .8rem;
+    }
+    .route-info-label { font-size: .7rem; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .route-info-waarde { font-size: .95rem; font-weight: 700; color: var(--text); margin-top: .1rem; }
+
+    /* Laad/losplekken lijst */
+    .laadplek-lijst { margin-top: .75rem; }
+    .laadplek-item {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      padding: .5rem .7rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: .4rem;
+      font-size: .82rem;
+    }
+    .laadplek-afstand {
+      font-weight: 700;
+      color: var(--brand);
+      min-width: 50px;
+    }
+    .laadplek-naam { color: var(--text); flex: 1; }
+    .laadplek-tijden { font-size: .75rem; color: var(--muted); }
+
+    /* Stopteken */
+    .stopteken-popup {
+      background: #ffe0e0;
+      border: 2px solid #dc2626;
+      border-radius: var(--radius);
+      padding: .6rem .8rem;
+      margin-top: .75rem;
+      font-size: .88rem;
+      color: #b91c1c;
+      font-weight: 600;
+      display: none;
+    }
+    .stopteken-popup.zichtbaar { display: block; }
+
+    /* Animatie knop */
+    .btn-animatie {
+      width: 100%;
+      margin-top: .75rem;
+      background: var(--brand-light);
+      border: 1px solid var(--brand);
+      border-radius: var(--radius);
+      padding: .6rem;
+      font-size: .85rem;
+      font-weight: 600;
+      color: var(--brand);
+      cursor: pointer;
+      font-family: inherit;
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="lc-header">
+  <div style="flex:1">
+    <h1>Utrecht Logistiek Check</h1>
+    <p>Check in 2 minuten wat nieuwe regels voor jou betekenen</p>
+  </div>
+  <img src="logos/DMI-ECOSYSTEEM-LOGO-RGB-DIAP.svg" alt="DMI" class="lc-logo" />
+</header>
+
+<!-- VOORTGANGSBALK -->
+<div class="progress-wrap" id="progress-wrap">
+  <div class="progress-steps">
+    <div class="progress-step" id="ps1">Werkgebied</div>
+    <div class="progress-step" id="ps2">Voertuig</div>
+    <div class="progress-step" id="ps3">Brandstof</div>
+    <div class="progress-step" id="ps4">Resultaat</div>
+  </div>
+</div>
+
+<div class="lc-wrap">
+
+  <!-- ════════════════ STAP 1: WIJKKEUZE ════════════════ -->
+  <div class="stap actief" id="stap1">
+    <div class="intro-blok">
+      <p>Utrecht voert nieuwe regels in voor de binnenstad — voor schonere lucht en een bereikbare stad. <strong>Check in 2 minuten wat dit voor jou betekent.</strong></p>
+    </div>
+
+    <div class="sectielabel">Stap 1 — Waar lever jij?</div>
+    <div id="wijk-kaart"></div>
+    <p class="wijk-hint">Tik op één of meerdere wijken waar jij levert</p>
+    <div class="geselecteerde-wijken" id="geselecteerde-wijken"></div>
+
+    <div class="nav-knoppen">
+      <button class="btn-verder" id="btn-naar-stap2" disabled onclick="naarStap(2)">Volgende →</button>
+    </div>
+  </div>
+
+  <!-- ════════════════ STAP 2: VOERTUIG ════════════════ -->
+  <div class="stap" id="stap2">
+    <div class="sectielabel">Stap 2 — Wat rijd jij?</div>
+
+    <div class="keuze-grid" id="voertuig-grid">
+      <!-- Gevuld via JS -->
+    </div>
+
+    <div class="extra-vraag" id="gewicht-vraag">
+      <p>Hoe zwaar is jouw voertuig?</p>
+      <div class="keuze-grid" id="gewicht-grid"></div>
+    </div>
+
+    <div class="nav-knoppen">
+      <button class="btn-terug" onclick="naarStap(1)">← Terug</button>
+      <button class="btn-verder" id="btn-naar-stap3" disabled onclick="naarStap(3)">Volgende →</button>
+    </div>
+  </div>
+
+  <!-- ════════════════ STAP 3: BRANDSTOF ════════════════ -->
+  <div class="stap" id="stap3">
+    <div class="sectielabel">Stap 3 — Op welke brandstof?</div>
+
+    <div class="keuze-grid" id="brandstof-grid">
+      <!-- Gevuld via JS -->
+    </div>
+
+    <div class="nav-knoppen">
+      <button class="btn-terug" onclick="naarStap(2)">← Terug</button>
+      <button class="btn-resultaat" id="btn-naar-resultaat" disabled onclick="toonResultaat()">Bekijk mijn situatie →</button>
+    </div>
+  </div>
+
+  <!-- ════════════════ RESULTAAT ════════════════ -->
+  <div class="stap" id="stap-resultaat">
+    <div class="resultaat-header">
+      <h2>Dit is jouw situatie, nu en in de toekomst.</h2>
+      <p id="situatie-omschrijving"></p>
+    </div>
+
+    <div class="situatie-chips" id="situatie-chips"></div>
+
+    <div class="sectielabel">Jouw tijdlijn</div>
+    <div class="tijdlijn" id="tijdlijn"></div>
+
+    <div class="sectielabel">Jouw werkgebied op de kaart</div>
+    <div id="resultaat-kaart"></div>
+    <div class="kaart-legenda">
+      <div class="legenda-item">
+        <div class="legenda-kleur" style="background:#e85d04;opacity:.6"></div>
+        <span>Zero-emissiezone</span>
+      </div>
+      <div class="legenda-item">
+        <div class="legenda-kleur" style="background:#9b2335;opacity:.6"></div>
+        <span>Vrachtautoverbod</span>
+      </div>
+      <div class="legenda-item">
+        <div class="legenda-kleur" style="background:#1a4f8a;opacity:.5"></div>
+        <span>Jouw werkgebied</span>
+      </div>
+    </div>
+
+    <div class="sectie-titel" id="alt-titel">Zo lever jij door na januari 2027.</div>
+    <div id="alternatieven-lijst"></div>
+
+    <div class="deel-knoppen">
+      <a class="btn-deel" id="btn-mail-zelf" href="#">📧 Stuur naar mezelf</a>
+      <a class="btn-deel" id="btn-mail-collega" href="#">📧 Stuur naar collega</a>
+    </div>
+
+    <p class="meer-info"><a href="#">Meer over de regels →</a></p>
+
+    <!-- FASE 2: Routeplanning -->
+    <div class="fase2-wrap" id="fase2-wrap">
+      <button class="fase2-toggle" id="fase2-toggle" onclick="toggleFase2()">
+        📍 Plan een specifieke rit →
+      </button>
+      <div class="fase2-inhoud" id="fase2-inhoud" style="display:none">
+        <div class="adres-label">Afleveradres in Utrecht</div>
+        <div class="adres-veld-wrap">
+          <input type="text" id="adres-input" placeholder="bijv. Oudegracht 45, Utrecht" autocomplete="off" />
+          <div class="autocomplete-lijst" id="autocomplete-lijst"></div>
+        </div>
+
+        <div id="fase2-resultaat" style="display:none">
+          <div class="alt-actief-label" id="alt-actief-label"></div>
+
+          <div id="fase2-kaart"></div>
+
+          <div class="route-legenda" id="route-legenda"></div>
+          <div class="route-info-grid" id="route-info-grid"></div>
+
+          <div class="stopteken-popup" id="stopteken-popup">
+            🛑 Jouw voertuig mag hier na 1 januari 2027 niet meer komen. Bekijk de alternatieven hierboven ↑
+          </div>
+
+          <button class="btn-animatie" id="btn-animatie" onclick="herlaadAnimatie()">
+            ▶ Animatie opnieuw afspelen
+          </button>
+
+          <div class="laadplek-lijst" id="laadplek-lijst"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="opnieuw-wrap">
+      <button class="btn-opnieuw" onclick="opnieuwStarten()">↺ Opnieuw beginnen</button>
+    </div>
+  </div>
+
+</div><!-- /lc-wrap -->
+
+<!-- UITLEG MODAL -->
+<div class="uitleg-modal" id="uitleg-modal" onclick="sluitModal(event)">
+  <div class="uitleg-blok">
+    <button class="sluiten" onclick="sluitModal()">✕</button>
+    <h3 id="modal-titel"></h3>
+    <p id="modal-tekst"></p>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════
+   DATA & STATE
+══════════════════════════════════════════════════ */
+let regellogica = null;
+let wijkenGeojson = null;
+let zeZoneGeojson = null;
+let vrachtZoneGeojson = null;
+
+// Gebruikersselectie
+let geselecteerdeWijken = [];
+let geselecteerdVoertuig = null;
+let geselecteerdGewicht = null;
+let geselecteerdBrandstof = null;
+
+// Leaflet
+let wijkKaart = null;
+let wijkLaag = null;
+let resultKaart = null;
+
+// Fase 2
+let laadLosGeojson = null;
+let fase2Kaart = null;
+let fase2RouteLaag = null;
+let fase2LaadLosLaag = null;
+let voertuigMarker = null;
+let animatieId = null;
+let huidigRouteCoords = null;
+let huidigBestemmingLatLon = null;
+let nominatimTimer = null;
+
+/* ══════════════════════════════════════════════════
+   INIT: alles laden
+══════════════════════════════════════════════════ */
+async function init() {
+  try {
+    const [rl, wk, ze, vz, ll] = await Promise.all([
+      fetch('data/regellogica.json').then(r => r.json()),
+      fetch('data/wijken_utrecht.geojson').then(r => r.json()),
+      fetch('data/emissiezones_utrecht.geojson').then(r => r.json()),
+      fetch('data/gewichtszones_utrecht.geojson').then(r => r.json()),
+      fetch('data/laad_losplekken.geojson').then(r => r.json()),
+    ]);
+    regellogica = rl;
+    wijkenGeojson = wk;
+    zeZoneGeojson = ze;
+    vrachtZoneGeojson = vz;
+    laadLosGeojson = ll;
+
+    bouwWijkKaart();
+    bouwVoertuigKeuzes();
+    bouwBrandstofKeuzes();
+    updateProgress(1);
+  } catch(e) {
+    console.error('Fout bij laden data:', e);
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   WIJKKAART (Stap 1)
+══════════════════════════════════════════════════ */
+function bouwWijkKaart() {
+  wijkKaart = L.map('wijk-kaart', { zoomControl: true, attributionControl: false })
+    .setView([52.0920, 5.1100], 13);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19
+  }).addTo(wijkKaart);
+
+  wijkLaag = L.geoJSON(wijkenGeojson, {
+    style: stijlWijk,
+    onEachFeature: (feature, laag) => {
+      const naam = feature.properties.wijk_naam;
+      laag.on('click', () => toggleWijk(naam, laag));
+      laag.on('mouseover', () => { if (!geselecteerdeWijken.includes(naam)) laag.setStyle({ fillOpacity: .25 }); });
+      laag.on('mouseout',  () => { if (!geselecteerdeWijken.includes(naam)) laag.setStyle(stijlWijk(feature)); });
+
+      // Label in kaart
+      const centroid = laag.getBounds().getCenter();
+      L.marker(centroid, {
+        icon: L.divIcon({
+          className: '',
+          html: `<div style="font-size:.72rem;font-weight:700;color:#1a4f8a;text-shadow:0 0 3px #fff,0 0 3px #fff;white-space:nowrap;pointer-events:none">${naam}</div>`,
+          iconAnchor: [40, 8]
+        })
+      }).addTo(wijkKaart);
+    }
+  }).addTo(wijkKaart);
+}
+
+function stijlWijk(feature) {
+  return {
+    fillColor: '#1a4f8a',
+    fillOpacity: .08,
+    color: '#1a4f8a',
+    weight: 1.5,
+    dashArray: '4,4'
+  };
+}
+
+function toggleWijk(naam, laag) {
+  const idx = geselecteerdeWijken.indexOf(naam);
+  if (idx === -1) {
+    geselecteerdeWijken.push(naam);
+    laag.setStyle({ fillColor: '#1a4f8a', fillOpacity: .35, color: '#1a4f8a', weight: 2.5, dashArray: null });
+  } else {
+    geselecteerdeWijken.splice(idx, 1);
+    laag.setStyle(stijlWijk());
+  }
+  updateWijkBadges();
+  document.getElementById('btn-naar-stap2').disabled = geselecteerdeWijken.length === 0;
+}
+
+function updateWijkBadges() {
+  const wrap = document.getElementById('geselecteerde-wijken');
+  wrap.innerHTML = geselecteerdeWijken
+    .map(n => `<span class="wijk-badge">${n}</span>`)
+    .join('');
+}
+
+/* ══════════════════════════════════════════════════
+   VOERTUIGKEUZES (Stap 2)
+══════════════════════════════════════════════════ */
+function bouwVoertuigKeuzes() {
+  const grid = document.getElementById('voertuig-grid');
+  regellogica.voertuigtypes.forEach(v => {
+    const el = document.createElement('div');
+    el.className = 'keuze-kaart';
+    el.innerHTML = `<span class="icoon">${v.icoon}</span><span class="label">${v.label}</span>`;
+    el.dataset.id = v.id;
+    el.onclick = () => selecteerVoertuig(v.id, el);
+    grid.appendChild(el);
+  });
+
+  // Gewichtskeuzes
+  const gGrid = document.getElementById('gewicht-grid');
+  regellogica.gewichtscategorieen.forEach(g => {
+    const el = document.createElement('div');
+    el.className = 'keuze-kaart vol';
+    el.innerHTML = `<span class="label">${g.label}</span>`;
+    el.dataset.id = g.id;
+    el.onclick = () => selecteerGewicht(g.id, el);
+    gGrid.appendChild(el);
+  });
+}
+
+function selecteerVoertuig(id, el) {
+  geselecteerdVoertuig = id;
+  geselecteerdGewicht = null;
+  document.querySelectorAll('#voertuig-grid .keuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
+  el.classList.add('geselecteerd');
+
+  const vraag = document.getElementById('gewicht-vraag');
+  const v = regellogica.voertuigtypes.find(x => x.id === id);
+  if (v.vraag_gewicht) {
+    vraag.classList.add('zichtbaar');
+    document.getElementById('btn-naar-stap3').disabled = true;
+  } else {
+    vraag.classList.remove('zichtbaar');
+    // LEV en anders: altijd toegestaan of geen gewichtsvraag
+    if (id === 'lev') geselecteerdGewicht = 'licht';
+    document.getElementById('btn-naar-stap3').disabled = false;
+  }
+}
+
+function selecteerGewicht(id, el) {
+  geselecteerdGewicht = id;
+  document.querySelectorAll('#gewicht-grid .keuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
+  el.classList.add('geselecteerd');
+  document.getElementById('btn-naar-stap3').disabled = false;
+}
+
+/* ══════════════════════════════════════════════════
+   BRANDSTOFKEUZES (Stap 3)
+══════════════════════════════════════════════════ */
+function bouwBrandstofKeuzes() {
+  const grid = document.getElementById('brandstof-grid');
+  regellogica.brandstoftypes.forEach(b => {
+    const el = document.createElement('div');
+    el.className = 'keuze-kaart';
+    el.innerHTML = `<span class="icoon">${b.icoon}</span><span class="label">${b.label}</span>`;
+    el.dataset.id = b.id;
+    el.onclick = () => selecteerBrandstof(b.id, el);
+    grid.appendChild(el);
+  });
+}
+
+function selecteerBrandstof(id, el) {
+  // LEV kan alleen elektrisch
+  if (geselecteerdVoertuig === 'lev' && id !== 'elektrisch') return;
+  geselecteerdBrandstof = id;
+  document.querySelectorAll('#brandstof-grid .keuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
+  el.classList.add('geselecteerd');
+  document.getElementById('btn-naar-resultaat').disabled = false;
+}
+
+/* ══════════════════════════════════════════════════
+   NAVIGATIE
+══════════════════════════════════════════════════ */
+let huidigeStap = 1;
+
+function naarStap(nr) {
+  document.querySelectorAll('.stap').forEach(s => s.classList.remove('actief'));
+  if (nr <= 3) {
+    document.getElementById('stap' + nr).classList.add('actief');
+    huidigeStap = nr;
+    updateProgress(nr);
+    if (nr === 1) {
+      setTimeout(() => wijkKaart.invalidateSize(), 100);
+    }
+  }
+}
+
+function updateProgress(stap) {
+  for (let i = 1; i <= 4; i++) {
+    const el = document.getElementById('ps' + i);
+    el.classList.remove('actief', 'klaar');
+    if (i < stap) el.classList.add('klaar');
+    else if (i === stap) el.classList.add('actief');
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   REGELLOGICA: bepaal van toepassing zijnde regels
+══════════════════════════════════════════════════ */
+function bepaalToepasselijkeRegels() {
+  const heeftBinnenstadOfZE = geselecteerdeWijken.some(w =>
+    ['Binnenstad', 'Lombok', 'Dichterswijk'].includes(w)
+  );
+  const isZwaar   = geselecteerdGewicht === 'zwaar';
+  const isMiddel  = geselecteerdGewicht === 'middel';
+  const isVracht  = geselecteerdVoertuig === 'vrachtauto';
+  const isDiesel  = geselecteerdBrandstof === 'diesel';
+  const isBenzine = geselecteerdBrandstof === 'benzine';
+  const isElektr  = geselecteerdBrandstof === 'elektrisch';
+  const isLev     = geselecteerdVoertuig === 'lev';
+
+  if (isLev || isElektr) return [];
+
+  const regels = [];
+
+  if (heeftBinnenstadOfZE) {
+    if (isVracht && isZwaar) {
+      regels.push(regellogica.regels.find(r => r.id === 'vrachtauto_verbod_zwaar_2027'));
+    }
+    if (isVracht && isMiddel) {
+      regels.push(regellogica.regels.find(r => r.id === 'vrachtauto_verbod_middel_2027'));
+    }
+    if (isDiesel) {
+      regels.push(regellogica.regels.find(r => r.id === 'ze_zone_diesel_2027'));
+    }
+    if (isBenzine) {
+      regels.push(regellogica.regels.find(r => r.id === 'ze_zone_benzine_2028'));
+    }
+    if (isDiesel || isBenzine) {
+      regels.push(regellogica.regels.find(r => r.id === 'venstertijden_2028'));
+    }
+  }
+
+  return regels.filter(Boolean);
+}
+
+/* ══════════════════════════════════════════════════
+   RESULTAAT OPBOUWEN
+══════════════════════════════════════════════════ */
+function toonResultaat() {
+  const regels = bepaalToepasselijkeRegels();
+  const voertuig = regellogica.voertuigtypes.find(v => v.id === geselecteerdVoertuig);
+  const brandstof = regellogica.brandstoftypes.find(b => b.id === geselecteerdBrandstof);
+  const isElektr = geselecteerdBrandstof === 'elektrisch';
+  const isLev    = geselecteerdVoertuig === 'lev';
+
+  // Situatiechips
+  const chips = document.getElementById('situatie-chips');
+  chips.innerHTML = `
+    <span class="situatie-chip">${voertuig?.icoon} ${voertuig?.label || '—'}</span>
+    <span class="situatie-chip">${brandstof?.icoon} ${brandstof?.label || '—'}</span>
+    ${geselecteerdeWijken.map(w => `<span class="situatie-chip">📍 ${w}</span>`).join('')}
+  `;
+
+  // Omschrijving
+  document.getElementById('situatie-omschrijving').textContent =
+    geselecteerdVoertuig === 'lev'
+      ? 'Jij rijdt met een LEV — altijd toegestaan in de binnenstad.'
+      : isElektr
+        ? 'Jij rijdt elektrisch — nu en in de toekomst altijd toegestaan.'
+        : `${voertuig?.label} op ${brandstof?.label?.toLowerCase()} in ${geselecteerdeWijken.join(', ')}.`;
+
+  bouwTijdlijn(regels, isElektr || isLev);
+  bouwResultaatKaart();
+  bouwAlternatieven(regels);
+  bouwDeelKnoppen(regels);
+
+  document.querySelectorAll('.stap').forEach(s => s.classList.remove('actief'));
+  document.getElementById('stap-resultaat').classList.add('actief');
+  updateProgress(4);
+  window.scrollTo(0, 0);
+}
+
+/* ── Tijdlijn ── */
+function bouwTijdlijn(regels, altijdOk) {
+  const tl = document.getElementById('tijdlijn');
+  tl.innerHTML = '';
+
+  const vandaag = new Date();
+
+  // Vandaag — altijd
+  tl.innerHTML += tijdlijnItem(
+    '✅',
+    'status-groen',
+    'Vandaag',
+    altijdOk
+      ? 'Jij mag leveren in de binnenstad. Geen beperkingen voor jouw voertuig.'
+      : regels.length === 0
+        ? 'Jij mag leveren in de binnenstad. Geen direct probleem voor jouw voertuig.'
+        : 'Jij mag leveren in de binnenstad.',
+    null
+  );
+
+  if (altijdOk) {
+    tl.innerHTML += tijdlijnItem('✅', 'status-groen', '1 januari 2027', 'Jij mag gewoon door blijven leveren. Geen veranderingen voor elektrisch/LEV.', null);
+    tl.innerHTML += tijdlijnItem('✅', 'status-groen', '1 mei 2028', 'Altijd toegestaan — ook na invoering venstertijden.', null);
+    return;
+  }
+
+  // Verzamel per datum
+  const per2027 = regels.filter(r => r.geldig_vanaf === '2027-01-01');
+  const per2028jan = regels.filter(r => r.geldig_vanaf === '2028-01-01');
+  const per2028mei = regels.filter(r => r.geldig_vanaf === '2028-05-01');
+
+  const d2027 = new Date('2027-01-01');
+  const d2028mei = new Date('2028-05-01');
+
+  if (per2027.length > 0) {
+    const ernst = per2027[0].ernst;
+    const icoon = ernst === 'rood' ? '🔴' : '⚠️';
+    const bericht = per2027.map(r =>
+      `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>: ${r.tijdlijn_bericht}`
+    ).join('<br>');
+    const boetes = per2027.map(r => r.boete_euro ? `€${r.boete_euro}` : '').filter(Boolean);
+    const boeteTekst = boetes.length ? ` — boete: ${boetes.join('/')} per overtreding` : '';
+    tl.innerHTML += tijdlijnItem(icoon, `status-${ernst}`, '1 januari 2027', bericht + boeteTekst, d2027);
+  } else {
+    tl.innerHTML += tijdlijnItem('✅', 'status-groen', '1 januari 2027', 'Geen nieuwe beperking voor jouw voertuig op deze datum.', null);
+  }
+
+  const alle2028 = [...per2028jan, ...per2028mei];
+  if (alle2028.length > 0) {
+    const bericht = alle2028.map(r =>
+      `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>: ${r.tijdlijn_bericht}`
+    ).join('<br>');
+    tl.innerHTML += tijdlijnItem('⚠️', 'status-geel', '1 mei 2028', bericht, d2028mei);
+  } else {
+    tl.innerHTML += tijdlijnItem('✅', 'status-groen', '1 mei 2028', 'Geen nieuwe beperking op deze datum voor jouw situatie.', null);
+  }
+}
+
+function tijdlijnItem(icoon, klasse, moment, bericht, deadline) {
+  const countdown = deadline ? countdownHtml(deadline) : '';
+  return `
+    <div class="tijdlijn-item ${klasse}">
+      <div class="tijdlijn-status">${icoon}</div>
+      <div class="tijdlijn-tekst">
+        <div class="tijdlijn-moment">${moment}</div>
+        <div class="tijdlijn-bericht">${bericht}</div>
+        ${countdown}
+      </div>
+    </div>`;
+}
+
+function countdownHtml(datum) {
+  const nu = new Date();
+  const dagen = Math.ceil((datum - nu) / (1000 * 60 * 60 * 24));
+  if (dagen <= 0) return `<span class="tijdlijn-countdown countdown-rood">Verlopen</span>`;
+  const klasse = dagen > 365 ? 'countdown-groen' : dagen > 180 ? 'countdown-oranje' : 'countdown-rood';
+  return `<span class="tijdlijn-countdown ${klasse}">Nog ${dagen.toLocaleString('nl-NL')} dagen</span>`;
+}
+
+/* ── Resultaatkaart ── */
+function bouwResultaatKaart() {
+  if (resultKaart) { resultKaart.remove(); resultKaart = null; }
+
+  resultKaart = L.map('resultaat-kaart', { zoomControl: false, attributionControl: false })
+    .setView([52.0920, 5.1100], 13);
+
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(resultKaart);
+
+  // ZE-zone overlay (echt GeoJSON)
+  L.geoJSON(zeZoneGeojson, {
+    style: { fillColor: '#e85d04', fillOpacity: .15, color: '#e85d04', weight: 1.5 }
+  }).addTo(resultKaart);
+
+  // Vrachtautoverbod overlay (echt GeoJSON)
+  L.geoJSON(vrachtZoneGeojson, {
+    style: { fillColor: '#9b2335', fillOpacity: .15, color: '#9b2335', weight: 1.5 }
+  }).addTo(resultKaart);
+
+  // Geselecteerde wijken (blauw)
+  if (wijkenGeojson) {
+    const geselecteerd = {
+      type: 'FeatureCollection',
+      features: wijkenGeojson.features.filter(f =>
+        geselecteerdeWijken.includes(f.properties.wijk_naam)
+      )
+    };
+    L.geoJSON(geselecteerd, {
+      style: { fillColor: '#1a4f8a', fillOpacity: .25, color: '#1a4f8a', weight: 2 }
+    }).addTo(resultKaart);
+  }
+
+  // Hub markers
+  const hubIcoon = (tekst) => L.divIcon({
+    className: '',
+    html: `<div style="background:#1a4f8a;color:#fff;font-size:.7rem;font-weight:700;padding:.25rem .5rem;border-radius:6px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.3)">${tekst}</div>`,
+    iconAnchor: [0, 0]
+  });
+  L.marker([52.0887, 5.0721], { icon: hubIcoon('🏭 CityHub') }).addTo(resultKaart);
+  L.marker([52.0756, 5.1189], { icon: hubIcoon('⛵ HubKadeZuid') }).addTo(resultKaart);
+
+  setTimeout(() => resultKaart.invalidateSize(), 150);
+}
+
+/* ── Alternatieven ── */
+function bouwAlternatieven(regels) {
+  const lijst = document.getElementById('alternatieven-lijst');
+  lijst.innerHTML = '';
+
+  const isElektr = geselecteerdBrandstof === 'elektrisch';
+  const isLev    = geselecteerdVoertuig === 'lev';
+
+  if (isElektr || isLev) {
+    document.getElementById('alt-titel').textContent = 'Jij bent al klaar voor de toekomst. 🎉';
+    lijst.innerHTML = `<div style="padding:.5rem 1.4rem 1rem;font-size:.9rem;color:var(--muted)">Jij rijdt al emissievrij — geen actie nodig.</div>`;
+    return;
+  }
+
+  document.getElementById('alt-titel').textContent = 'Zo lever jij door na januari 2027.';
+
+  const zwaarGewicht = geselecteerdGewicht === 'zwaar' || geselecteerdGewicht === 'middel';
+
+  regellogica.alternatieven.forEach(alt => {
+    const kaart = document.createElement('div');
+    kaart.className = 'alternatief-kaart';
+
+    let geschikt = true;
+    let reden = '';
+    if (alt.geschikt_gewicht_max_kg && zwaarGewicht) {
+      geschikt = false;
+      reden = `Niet geschikt boven ${alt.geschikt_gewicht_max_kg} kg`;
+    }
+    if (!geschikt) kaart.classList.add('niet-geschikt');
+
+    let ctaHtml = '';
+    if (alt.cta_type === 'whatsapp') {
+      ctaHtml = `<a class="btn-cta" href="https://wa.me/${alt.cta_nummer}" target="_blank">${alt.cta_tekst}</a>`;
+    } else {
+      ctaHtml = `<a class="btn-cta" href="${alt.cta_url}" target="_blank">${alt.cta_tekst}</a>`;
+    }
+
+    const kaartKnopHtml = `<button class="btn-toon-kaart" id="kaartknop-${alt.id}" onclick="toonAlternatiefOpKaart('${alt.id}')">🗺 Toon op kaart</button>`;
+
+    kaart.innerHTML = `
+      <div class="alternatief-icoon">${alt.icoon}</div>
+      <div class="alternatief-body">
+        ${!geschikt ? `<div class="niet-geschikt-label">⚠️ ${reden}</div>` : ''}
+        <div class="alternatief-naam">${alt.naam}</div>
+        <div class="alternatief-sub">${alt.omschrijving}</div>
+        <div class="alternatief-kosten">${alt.kosten_indicatief}</div>
+        ${kaartKnopHtml}
+        ${ctaHtml}
+      </div>`;
+    kaart.dataset.altId = alt.id;
+    lijst.appendChild(kaart);
+  });
+}
+
+/* ── Deel-knoppen ── */
+function bouwDeelKnoppen(regels) {
+  const voertuig  = regellogica.voertuigtypes.find(v => v.id === geselecteerdVoertuig);
+  const brandstof = regellogica.brandstoftypes.find(b => b.id === geselecteerdBrandstof);
+  const stap1 = regels.length > 0
+    ? `Vanaf 1 jan 2027: ❌ Actie vereist (${regels.map(r=>r.naam).join(', ')})`
+    : '✅ Geen actie vereist op basis van jouw voertuig';
+
+  const body = encodeURIComponent(
+    `Jouw situatie:\n- Voertuig: ${voertuig?.label}\n- Brandstof: ${brandstof?.label}\n- Werkgebied: ${geselecteerdeWijken.join(', ')}\n- Nu: ✅ Toegestaan\n- ${stap1}\n\nBekijk jouw check: http://localhost:3000/logistiek-check.html`
+  );
+  const onderwerp = encodeURIComponent('Mijn logistieke check Utrecht');
+
+  document.getElementById('btn-mail-zelf').href    = `mailto:?subject=${onderwerp}&body=${body}`;
+  document.getElementById('btn-mail-collega').href = `mailto:?subject=${onderwerp}&body=${body}`;
+}
+
+/* ══════════════════════════════════════════════════
+   UITLEG MODAL
+══════════════════════════════════════════════════ */
+function toonUitleg(naam) {
+  // Zoek uitleg via uitleg_termen of regel
+  let tekst = '';
+  const sleutel = Object.keys(regellogica.uitleg_termen).find(k =>
+    naam.toLowerCase().includes(k.replace(/_/g, ' ').toLowerCase()) ||
+    k.replace(/_/g, ' ').toLowerCase().includes(naam.toLowerCase())
+  );
+  if (sleutel) tekst = regellogica.uitleg_termen[sleutel];
+  else {
+    const regel = regellogica.regels.find(r => r.naam === naam);
+    tekst = regel ? regel.uitleg : 'Geen aanvullende uitleg beschikbaar.';
+  }
+  document.getElementById('modal-titel').textContent = naam;
+  document.getElementById('modal-tekst').textContent = tekst;
+  document.getElementById('uitleg-modal').classList.add('open');
+}
+
+function sluitModal(evt) {
+  if (!evt || evt.target === document.getElementById('uitleg-modal') || evt.target.classList.contains('sluiten')) {
+    document.getElementById('uitleg-modal').classList.remove('open');
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   OPNIEUW
+══════════════════════════════════════════════════ */
+function opnieuwStarten() {
+  geselecteerdeWijken = [];
+  geselecteerdVoertuig = null;
+  geselecteerdGewicht = null;
+  geselecteerdBrandstof = null;
+
+  document.querySelectorAll('.keuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
+  document.getElementById('gewicht-vraag').classList.remove('zichtbaar');
+  document.getElementById('geselecteerde-wijken').innerHTML = '';
+  document.getElementById('btn-naar-stap2').disabled = true;
+  document.getElementById('btn-naar-stap3').disabled = true;
+  document.getElementById('btn-naar-resultaat').disabled = true;
+
+  if (resultKaart) { resultKaart.remove(); resultKaart = null; }
+
+  // Reset wijklaag
+  if (wijkLaag) {
+    wijkLaag.eachLayer(l => l.setStyle(stijlWijk(l.feature)));
+  }
+
+  naarStap(1);
+  window.scrollTo(0, 0);
+}
+
+/* ══════════════════════════════════════════════════
+   DEMO MODUS (?demo=mark of ?demo=bulk)
+══════════════════════════════════════════════════ */
+function checkDemoModus() {
+  const params = new URLSearchParams(window.location.search);
+  const demo = params.get('demo');
+  if (!demo) return;
+
+  setTimeout(() => {
+    if (demo === 'mark' || demo === 'bulk') {
+      // Selecteer Binnenstad
+      wijkLaag.eachLayer(laag => {
+        if (laag.feature?.properties?.wijk_naam === 'Binnenstad') {
+          toggleWijk('Binnenstad', laag);
+        }
+      });
+
+      if (demo === 'mark') {
+        geselecteerdVoertuig = 'bestelauto';
+        geselecteerdGewicht  = null;
+        geselecteerdBrandstof = 'diesel';
+      } else {
+        geselecteerdVoertuig = 'vrachtauto';
+        geselecteerdGewicht  = 'zwaar';
+        geselecteerdBrandstof = 'diesel';
+      }
+
+      document.querySelector(`[data-id="${geselecteerdVoertuig}"]`)?.classList.add('geselecteerd');
+      document.querySelector(`#brandstof-grid [data-id="${geselecteerdBrandstof}"]`)?.classList.add('geselecteerd');
+      if (geselecteerdGewicht) document.querySelector(`[data-id="${geselecteerdGewicht}"]`)?.classList.add('geselecteerd');
+
+      setTimeout(() => toonResultaat(), 300);
+    }
+  }, 500);
+}
+
+/* ══════════════════════════════════════════════════
+   FASE 2 — ROUTEPLANNING
+══════════════════════════════════════════════════ */
+
+/* ── Toggle ── */
+function toggleFase2() {
+  const inhoud = document.getElementById('fase2-inhoud');
+  const toggle = document.getElementById('fase2-toggle');
+  const open = inhoud.style.display === 'none';
+  inhoud.style.display = open ? 'block' : 'none';
+  toggle.classList.toggle('open', open);
+  toggle.textContent = open ? '▲ Routeplanning sluiten' : '📍 Plan een specifieke rit →';
+
+  // Adresinvoer events (eenmalig koppelen)
+  if (open && !document.getElementById('adres-input')._initialized) {
+    const inp = document.getElementById('adres-input');
+    inp._initialized = true;
+    inp.addEventListener('input', () => {
+      clearTimeout(nominatimTimer);
+      const q = inp.value.trim();
+      if (q.length < 3) { document.getElementById('autocomplete-lijst').innerHTML = ''; return; }
+      nominatimTimer = setTimeout(() => zoekAdres(q), 350);
+    });
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') document.getElementById('autocomplete-lijst').innerHTML = '';
+    });
+  }
+}
+
+/* ── Adres zoeken via Nominatim ── */
+async function zoekAdres(query) {
+  const lijst = document.getElementById('autocomplete-lijst');
+  lijst.innerHTML = '<div class="autocomplete-loading">Zoeken…</div>';
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ' Utrecht')}&viewbox=5.05,52.05,5.20,52.12&bounded=0&limit=5&addressdetails=1&accept-language=nl`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'nl' } });
+    const data = await res.json();
+    if (!data.length) { lijst.innerHTML = '<div class="autocomplete-loading">Geen resultaten gevonden</div>'; return; }
+    lijst.innerHTML = data.map(r =>
+      `<div class="autocomplete-item" onclick="selecteerAdres(${r.lat}, ${r.lon}, '${r.display_name.replace(/'/g,"\\'")}')">
+        📍 ${r.display_name}
+      </div>`
+    ).join('');
+  } catch(e) {
+    lijst.innerHTML = '<div class="autocomplete-loading">Fout bij zoeken</div>';
+  }
+}
+
+/* ── Adres selecteren → route berekenen ── */
+async function selecteerAdres(lat, lon, naam) {
+  document.getElementById('adres-input').value = naam.split(',').slice(0,2).join(',').trim();
+  document.getElementById('autocomplete-lijst').innerHTML = '';
+
+  huidigBestemmingLatLon = [parseFloat(lat), parseFloat(lon)];
+
+  // Startpunt: centrum Utrecht (Centraal Station)
+  const startLat = 52.0894, startLon = 5.1101;
+  await berekenEnToonRoute(startLat, startLon, parseFloat(lat), parseFloat(lon), naam);
+}
+
+/* ── Route berekenen via OSRM ── */
+async function berekenEnToonRoute(vanLat, vanLon, naarLat, naarLon, bestemmingsNaam) {
+  document.getElementById('fase2-resultaat').style.display = 'block';
+
+  // Init kaart als nog niet bestaat
+  if (!fase2Kaart) {
+    fase2Kaart = L.map('fase2-kaart', { zoomControl: true, attributionControl: false })
+      .setView([(vanLat + naarLat) / 2, (vanLon + naarLon) / 2], 14);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(fase2Kaart);
+
+    // Zones als overlay
+    L.geoJSON(zeZoneGeojson, { style: { fillColor: '#e85d04', fillOpacity: .12, color: '#e85d04', weight: 1.5 } }).addTo(fase2Kaart);
+    L.geoJSON(vrachtZoneGeojson, { style: { fillColor: '#9b2335', fillOpacity: .12, color: '#9b2335', weight: 1.5 } }).addTo(fase2Kaart);
+  }
+
+  // Startmarker
+  const startIcoon = L.divIcon({ className: '', html: '<div style="background:#1a4f8a;color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.3)">S</div>', iconAnchor: [10,10] });
+  L.marker([vanLat, vanLon], { icon: startIcoon }).addTo(fase2Kaart).bindPopup('Startpunt: Utrecht Centraal');
+
+  // Bestemmingsmarker
+  const destIcoon = L.divIcon({ className: '', html: '<div style="background:#e85d04;color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.3)">B</div>', iconAnchor: [10,10] });
+  L.marker([naarLat, naarLon], { icon: destIcoon }).addTo(fase2Kaart).bindPopup('Bestemming: ' + bestemmingsNaam.split(',')[0]);
+
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${vanLon},${vanLat};${naarLon},${naarLat}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    if (data.routes && data.routes.length) {
+      const route = data.routes[0];
+      const coords = route.geometry.coordinates; // [lon, lat]
+      huidigRouteCoords = coords;
+
+      // Routelijn
+      if (fase2RouteLaag) fase2RouteLaag.remove();
+      fase2RouteLaag = L.geoJSON(route.geometry, {
+        style: { color: '#1a4f8a', weight: 4, opacity: .8 }
+      }).addTo(fase2Kaart);
+
+      fase2Kaart.fitBounds(fase2RouteLaag.getBounds(), { padding: [30, 30] });
+
+      // Route info
+      const afstandKm = (route.distance / 1000).toFixed(1);
+      const tijdMin = Math.ceil(route.duration / 60);
+      toonRouteInfo(afstandKm, tijdMin, naarLat, naarLon);
+
+      // Laad/losplekken
+      toonLaadLosPlekken(naarLat, naarLon);
+
+      // Animeer voertuig
+      const isVerboden = bepaalToepasselijkeRegels().length > 0;
+      setTimeout(() => animeerVoertuig(coords, isVerboden), 500);
+
+    }
+  } catch(e) {
+    console.error('OSRM fout:', e);
+    // Fallback: toon directe lijn
+    const lijn = [[vanLat, vanLon], [naarLat, naarLon]];
+    if (fase2RouteLaag) fase2RouteLaag.remove();
+    fase2RouteLaag = L.polyline(lijn, { color: '#1a4f8a', weight: 4, dashArray: '8,4' }).addTo(fase2Kaart);
+    huidigRouteCoords = [[vanLon, vanLat], [naarLon, naarLat]];
+    const isVerboden = bepaalToepasselijkeRegels().length > 0;
+    toonRouteInfo('?', '?', naarLat, naarLon);
+    toonLaadLosPlekken(naarLat, naarLon);
+    setTimeout(() => animeerVoertuig(huidigRouteCoords, isVerboden), 500);
+  }
+
+  setTimeout(() => fase2Kaart.invalidateSize(), 150);
+}
+
+/* ── Route info blokken ── */
+function toonRouteInfo(afstandKm, tijdMin, naarLat, naarLon) {
+  const hubCityHub = [52.0887, 5.0721];
+  const hubKadeZuid = [52.0756, 5.1189];
+  const afstCH = berekenAfstand(naarLat, naarLon, hubCityHub[0], hubCityHub[1]);
+  const afstKZ = berekenAfstand(naarLat, naarLon, hubKadeZuid[0], hubKadeZuid[1]);
+
+  document.getElementById('route-info-grid').innerHTML = `
+    <div class="route-info-blok">
+      <div class="route-info-label">Afstand</div>
+      <div class="route-info-waarde">${afstandKm} km</div>
+    </div>
+    <div class="route-info-blok">
+      <div class="route-info-label">Reistijd</div>
+      <div class="route-info-waarde">~${tijdMin} min</div>
+    </div>
+    <div class="route-info-blok">
+      <div class="route-info-label">🏭 CityHub</div>
+      <div class="route-info-waarde">${(afstCH / 1000).toFixed(1)} km</div>
+    </div>
+    <div class="route-info-blok">
+      <div class="route-info-label">⛵ HubKadeZuid</div>
+      <div class="route-info-waarde">${(afstKZ / 1000).toFixed(1)} km</div>
+    </div>`;
+}
+
+/* ══════════════════════════════════════════════════
+   FASE 2 — LAAD/LOSPLEKKEN
+══════════════════════════════════════════════════ */
+function toonLaadLosPlekken(naarLat, naarLon) {
+  if (!laadLosGeojson) return;
+
+  // Filter binnen 600m, sorteer op afstand
+  const binnen = laadLosGeojson.features
+    .map(f => {
+      const [lon, lat] = f.geometry.coordinates;
+      const afst = berekenAfstand(naarLat, naarLon, lat, lon);
+      return { ...f.properties, lat, lon, afstand: afst };
+    })
+    .filter(p => p.afstand <= 600)
+    .sort((a, b) => a.afstand - b.afstand);
+
+  // Toon pins op fase2-kaart
+  if (fase2LaadLosLaag) fase2LaadLosLaag.remove();
+  const laadIcoon = L.divIcon({
+    className: '',
+    html: '<div style="background:#2d9b5a;color:#fff;border-radius:4px;padding:.1rem .35rem;font-size:.7rem;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.3)">P</div>',
+    iconAnchor: [8, 8]
+  });
+  fase2LaadLosLaag = L.layerGroup();
+  binnen.forEach(p => {
+    L.marker([p.lat, p.lon], { icon: laadIcoon })
+      .bindPopup(`<b>${p.straat} ${p.huisnummer}</b><br>Max ${p.max_voertuig_kg} kg<br>Tijden: ${p.tijden_beschikbaar}<br>${p.bijzonderheden || ''}`)
+      .addTo(fase2LaadLosLaag);
+  });
+  fase2LaadLosLaag.addTo(fase2Kaart);
+
+  // Lijst onder kaart
+  const lijstEl = document.getElementById('laadplek-lijst');
+  if (!binnen.length) {
+    lijstEl.innerHTML = '<div style="font-size:.85rem;color:var(--muted);padding:.5rem 0">Geen laad/losplekken gevonden binnen 600m.</div>';
+    return;
+  }
+  lijstEl.innerHTML = `
+    <div style="font-size:.78rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:.4rem">
+      Laad/losplekken op loopafstand
+    </div>` +
+    binnen.slice(0, 4).map(p => `
+      <div class="laadplek-item">
+        <span class="laadplek-afstand">${Math.round(p.afstand)}m</span>
+        <div>
+          <div class="laadplek-naam">${p.straat} ${p.huisnummer}</div>
+          <div class="laadplek-tijden">Max ${p.max_voertuig_kg} kg · ${p.tijden_beschikbaar}</div>
+        </div>
+      </div>`).join('');
+}
+
+/* ══════════════════════════════════════════════════
+   FASE 2 — ANIMATIE
+══════════════════════════════════════════════════ */
+function voertuigSvg() {
+  const iconen = {
+    bestelauto: '🚐',
+    vrachtauto: '🚛',
+    lev:        '🚲',
+    anders:     '🚗'
+  };
+  const icoon = iconen[geselecteerdVoertuig] || '🚐';
+  return L.divIcon({
+    className: '',
+    html: `<div style="font-size:1.5rem;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4));transform:scaleX(-1)">${icoon}</div>`,
+    iconAnchor: [12, 12]
+  });
+}
+
+function animeerVoertuig(coords, isVerboden) {
+  if (animatieId) cancelAnimationFrame(animatieId);
+  if (voertuigMarker) { voertuigMarker.remove(); voertuigMarker = null; }
+
+  document.getElementById('stopteken-popup').classList.remove('zichtbaar');
+
+  // Bepaal stopmijlpaal (60% van route als voertuig verboden is)
+  const stopFractie = isVerboden ? 0.62 : 1.0;
+  const stopIdx = Math.floor(coords.length * stopFractie);
+  const eindIdx = stopIdx;
+
+  voertuigMarker = L.marker([coords[0][1], coords[0][0]], { icon: voertuigSvg(), zIndexOffset: 500 }).addTo(fase2Kaart);
+
+  const duur = 3000; // ms
+  let startTs = null;
+
+  function frame(ts) {
+    if (!startTs) startTs = ts;
+    const t = Math.min((ts - startTs) / duur, 1);
+    const idx = Math.floor(t * eindIdx);
+    const c = coords[Math.min(idx, coords.length - 1)];
+    if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+
+    if (t < 1) {
+      animatieId = requestAnimationFrame(frame);
+    } else {
+      // Animatie klaar
+      if (isVerboden) {
+        toonStopteken();
+      }
+    }
+  }
+  animatieId = requestAnimationFrame(frame);
+}
+
+function toonStopteken() {
+  document.getElementById('stopteken-popup').classList.add('zichtbaar');
+  // Vervang voertuigmarker met stopteken op huidige positie
+  if (voertuigMarker) {
+    const pos = voertuigMarker.getLatLng();
+    voertuigMarker.remove();
+    const stopIcoon = L.divIcon({
+      className: '',
+      html: '<div style="font-size:1.8rem;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))">🛑</div>',
+      iconAnchor: [14, 14]
+    });
+    voertuigMarker = L.marker(pos, { icon: stopIcoon, zIndexOffset: 500 }).addTo(fase2Kaart);
+  }
+}
+
+/* ══════════════════════════════════════════════════
+   HULPFUNCTIES
+══════════════════════════════════════════════════ */
+
+// Haversine afstand in meters
+function berekenAfstand(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180) * Math.cos(lat2*Math.PI/180) * Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// Point-in-polygon (ray casting)
+function isInPolygon(lat, lon, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function isInZone(lat, lon, geojson) {
+  for (const f of geojson.features) {
+    const g = f.geometry;
+    if (g.type === 'Polygon' && isInPolygon(lat, lon, g.coordinates[0])) return true;
+    if (g.type === 'MultiPolygon') {
+      for (const poly of g.coordinates) if (isInPolygon(lat, lon, poly[0])) return true;
+    }
+  }
+  return false;
+}
+
+/* ══════════════════════════════════════════════════
+   INTERACTIEVE ALTERNATIEVEN
+══════════════════════════════════════════════════ */
+
+// Config: hoe elk alternatief de kaart beïnvloedt
+const ALTERNATIEF_CONFIG = {
+  lev: {
+    label: '🚲 Jij rijdt zelf als LEV — altijd toegestaan',
+    voertuigIcoon: '🚲',
+    tweeStaps: false,
+    legenda: [{ kleur: '#1a4f8a', tekst: 'Jouw route (LEV)' }],
+  },
+  cityhub: {
+    label: '🏭 Via CityHub — jij levert af op Atoomweg 1',
+    voertuigIcoon: null, // gebruik geselecteerd voertuig
+    hubLat: 52.0887, hubLon: 5.0721, hubNaam: 'CityHub',
+    tweeStaps: true,
+    alternatiefIcoon: '🚲',
+    alternatiefLabel: 'CityHub bezorgt verder (bakfiets)',
+    legenda: [
+      { kleur: '#1a4f8a', tekst: 'Jij → CityHub' },
+      { kleur: '#2d9b5a', stippel: true, tekst: 'CityHub → bestemming (bakfiets)' },
+    ],
+  },
+  boot: {
+    label: '⛵ Via HubKadeZuid — groot volume per schip',
+    voertuigIcoon: null,
+    hubLat: 52.0756, hubLon: 5.1189, hubNaam: 'HubKadeZuid',
+    tweeStaps: true,
+    alternatiefIcoon: '⛵',
+    alternatiefLabel: 'Levering per schip',
+    legenda: [
+      { kleur: '#1a4f8a', tekst: 'Jij → HubKadeZuid' },
+      { kleur: '#1a6b8a', stippel: true, tekst: 'Schip → bestemming' },
+    ],
+  },
+  ontheffing: {
+    label: '📋 Met ontheffing — tijdelijke oplossing',
+    voertuigIcoon: null,
+    tweeStaps: false,
+    legenda: [{ kleur: '#f59e0b', tekst: 'Jouw route (met ontheffing)' }],
+  },
+};
+
+let huidigAltId = null;
+let fase2ExtraLagen = [];
+
+async function toonAlternatiefOpKaart(altId) {
+  // Open fase2 als nog dicht
+  const inhoud = document.getElementById('fase2-inhoud');
+  if (inhoud.style.display === 'none') toggleFase2();
+
+  // Scroll naar fase2
+  setTimeout(() => document.getElementById('fase2-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+
+  // Als nog geen bestemming: gebruik demo-adres Oudegracht 45
+  if (!huidigBestemmingLatLon) {
+    huidigBestemmingLatLon = [52.0927, 5.1137];
+    document.getElementById('adres-input').value = 'Oudegracht 45, Utrecht (demo)';
+    document.getElementById('fase2-resultaat').style.display = 'block';
+
+    // Init kaart met demo-route eerst
+    const startLat = 52.0894, startLon = 5.1101;
+    await berekenEnToonRoute(startLat, startLon, huidigBestemmingLatLon[0], huidigBestemmingLatLon[1], 'Oudegracht 45');
+  }
+
+  // Markeer actieve kaart-knop
+  huidigAltId = altId;
+  document.querySelectorAll('.alternatief-kaart').forEach(k => k.classList.remove('actief-alt'));
+  document.querySelectorAll('.btn-toon-kaart').forEach(b => b.classList.remove('actief'));
+  const actieveKaart = document.querySelector(`[data-alt-id="${altId}"]`);
+  if (actieveKaart) actieveKaart.classList.add('actief-alt');
+  const actieveKnop = document.getElementById(`kaartknop-${altId}`);
+  if (actieveKnop) actieveKnop.classList.add('actief');
+
+  await toonAlternatiefRoute(altId);
+}
+
+async function toonAlternatiefRoute(altId) {
+  const cfg = ALTERNATIEF_CONFIG[altId];
+  if (!cfg || !fase2Kaart) return;
+
+  const [destLat, destLon] = huidigBestemmingLatLon;
+  const startLat = 52.0894, startLon = 5.1101;
+
+  // Stop lopende animatie
+  if (animatieId) cancelAnimationFrame(animatieId);
+  if (voertuigMarker) { voertuigMarker.remove(); voertuigMarker = null; }
+  document.getElementById('stopteken-popup').classList.remove('zichtbaar');
+
+  // Verwijder extra lagen van vorig alternatief
+  fase2ExtraLagen.forEach(l => l.remove());
+  fase2ExtraLagen = [];
+
+  // Toon actief-label
+  const labelEl = document.getElementById('alt-actief-label');
+  labelEl.textContent = cfg.label;
+  labelEl.classList.add('zichtbaar');
+
+  // Legenda
+  const legendaEl = document.getElementById('route-legenda');
+  legendaEl.innerHTML = cfg.legenda.map(l =>
+    `<div class="route-legenda-item">
+      <div class="route-legenda-lijn" style="background:${l.kleur};${l.stippel ? 'background:repeating-linear-gradient(90deg,'+l.kleur+' 0,'+l.kleur+' 6px,transparent 6px,transparent 10px)' : ''}"></div>
+      <span>${l.tekst}</span>
+    </div>`
+  ).join('');
+
+  if (!cfg.tweeStaps) {
+    // ── Enkel traject (LEV of ontheffing) ──
+    if (!huidigRouteCoords) return;
+
+    const routeKleur = altId === 'ontheffing' ? '#f59e0b' : '#1a4f8a';
+    if (fase2RouteLaag) fase2RouteLaag.remove();
+    fase2RouteLaag = L.polyline(
+      huidigRouteCoords.map(c => [c[1], c[0]]),
+      { color: routeKleur, weight: 4, opacity: .85 }
+    ).addTo(fase2Kaart);
+    fase2ExtraLagen.push(fase2RouteLaag);
+
+    const icoon = altId === 'ontheffing'
+      ? (geselecteerdVoertuig === 'vrachtauto' ? '🚛' : '🚐')
+      : '🚲';
+
+    setTimeout(() => animeerVoertuigAlternatief(huidigRouteCoords, icoon, false), 300);
+    toonRouteInfoAlternatief(altId);
+
+  } else {
+    // ── Twee stappen (hub-route) ──
+    const { hubLat, hubLon, hubNaam, alternatiefIcoon } = cfg;
+
+    // Hub-marker (prominent)
+    const hubIcoonDiv = L.divIcon({
+      className: '',
+      html: `<div style="background:#1a4f8a;color:#fff;font-size:.75rem;font-weight:700;padding:.3rem .6rem;border-radius:8px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.35)">${cfg.alternatiefIcoon} ${hubNaam}</div>`,
+      iconAnchor: [0, 20]
+    });
+    const hubMarker = L.marker([hubLat, hubLon], { icon: hubIcoonDiv, zIndexOffset: 300 }).addTo(fase2Kaart);
+    fase2ExtraLagen.push(hubMarker);
+
+    // Bereken beide benen parallel
+    const [route1, route2] = await Promise.all([
+      fetchOSRM(startLon, startLat, hubLon, hubLat),
+      fetchOSRM(hubLon, hubLat, destLon, destLat),
+    ]);
+
+    // Been 1: gebruiker → hub (blauw, dik)
+    if (route1) {
+      if (fase2RouteLaag) fase2RouteLaag.remove();
+      fase2RouteLaag = L.geoJSON(route1.geometry, {
+        style: { color: '#1a4f8a', weight: 4, opacity: .9 }
+      }).addTo(fase2Kaart);
+      fase2ExtraLagen.push(fase2RouteLaag);
+    }
+
+    // Been 2: hub → bestemming (groen/blauw, gestippeld)
+    const been2Kleur = altId === 'boot' ? '#1a6b8a' : '#2d9b5a';
+    if (route2) {
+      const laag2 = L.geoJSON(route2.geometry, {
+        style: { color: been2Kleur, weight: 3, opacity: .85, dashArray: '8,5' }
+      }).addTo(fase2Kaart);
+      fase2ExtraLagen.push(laag2);
+    }
+
+    // Kaart op beide benen fitten
+    const alleCoords = [
+      [startLat, startLon], [hubLat, hubLon], [destLat, destLon]
+    ];
+    fase2Kaart.fitBounds(L.latLngBounds(alleCoords), { padding: [30, 30] });
+
+    // Animatie in twee stappen
+    const coords1 = route1 ? route1.geometry.coordinates : [[startLon, startLat],[hubLon, hubLat]];
+    const coords2 = route2 ? route2.geometry.coordinates : [[hubLon, hubLat],[destLon, destLat]];
+    const voertuigIcoon1 = geselecteerdVoertuig === 'vrachtauto' ? '🚛' : '🚐';
+
+    setTimeout(() => animeerTweeStaps(coords1, coords2, voertuigIcoon1, alternatiefIcoon), 400);
+    toonRouteInfoAlternatief(altId);
+  }
+}
+
+/* ── OSRM helper ── */
+async function fetchOSRM(lon1, lat1, lon2, lat2) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=full&geometries=geojson`;
+    const res = await fetch(url);
+    const data = await res.json();
+    return data.routes?.[0] || null;
+  } catch(e) {
+    console.warn('OSRM fout:', e);
+    return null;
+  }
+}
+
+/* ── Animatie: enkel traject met alternatief voertuig ── */
+function animeerVoertuigAlternatief(coords, icoonTekst, isVerboden) {
+  if (animatieId) cancelAnimationFrame(animatieId);
+  if (voertuigMarker) { voertuigMarker.remove(); voertuigMarker = null; }
+  document.getElementById('stopteken-popup').classList.remove('zichtbaar');
+
+  const icoon = L.divIcon({
+    className: '',
+    html: `<div style="font-size:1.5rem;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4));transform:scaleX(-1)">${icoonTekst}</div>`,
+    iconAnchor: [12, 12]
+  });
+  voertuigMarker = L.marker([coords[0][1], coords[0][0]], { icon: icoon, zIndexOffset: 500 }).addTo(fase2Kaart);
+
+  const duur = 3000;
+  let startTs = null;
+
+  function frame(ts) {
+    if (!startTs) startTs = ts;
+    const t = Math.min((ts - startTs) / duur, 1);
+    const idx = Math.floor(t * (coords.length - 1));
+    const c = coords[idx];
+    if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+    if (t < 1) animatieId = requestAnimationFrame(frame);
+  }
+  animatieId = requestAnimationFrame(frame);
+}
+
+/* ── Animatie: twee stappen (gebruiker → hub, dan alternatief → bestemming) ── */
+function animeerTweeStaps(coords1, coords2, icoon1Tekst, icoon2Tekst) {
+  if (animatieId) cancelAnimationFrame(animatieId);
+  if (voertuigMarker) { voertuigMarker.remove(); voertuigMarker = null; }
+  document.getElementById('stopteken-popup').classList.remove('zichtbaar');
+
+  const maakIcoon = (tekst) => L.divIcon({
+    className: '',
+    html: `<div style="font-size:1.5rem;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4));transform:scaleX(-1)">${tekst}</div>`,
+    iconAnchor: [12, 12]
+  });
+
+  const duur1 = 2000, duur2 = 2000, pauze = 600;
+  let startTs = null;
+  let fase = 'been1'; // been1 | pauze | been2
+
+  voertuigMarker = L.marker([coords1[0][1], coords1[0][0]], { icon: maakIcoon(icoon1Tekst), zIndexOffset: 500 }).addTo(fase2Kaart);
+
+  function frame(ts) {
+    if (!startTs) startTs = ts;
+    const elapsed = ts - startTs;
+
+    if (fase === 'been1') {
+      const t = Math.min(elapsed / duur1, 1);
+      const idx = Math.floor(t * (coords1.length - 1));
+      const c = coords1[idx];
+      if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+      if (t >= 1) {
+        fase = 'pauze';
+        startTs = ts;
+      }
+      animatieId = requestAnimationFrame(frame);
+
+    } else if (fase === 'pauze') {
+      if (elapsed >= pauze) {
+        // Wissel naar alternatief voertuig
+        if (voertuigMarker) voertuigMarker.remove();
+        voertuigMarker = L.marker([coords2[0][1], coords2[0][0]], { icon: maakIcoon(icoon2Tekst), zIndexOffset: 500 }).addTo(fase2Kaart);
+        fase = 'been2';
+        startTs = ts;
+      }
+      animatieId = requestAnimationFrame(frame);
+
+    } else if (fase === 'been2') {
+      const t = Math.min(elapsed / duur2, 1);
+      const idx = Math.floor(t * (coords2.length - 1));
+      const c = coords2[idx];
+      if (voertuigMarker) voertuigMarker.setLatLng([c[1], c[0]]);
+      if (t < 1) animatieId = requestAnimationFrame(frame);
+    }
+  }
+  animatieId = requestAnimationFrame(frame);
+}
+
+/* ── Route-info voor een alternatief ── */
+function toonRouteInfoAlternatief(altId) {
+  const cfg = ALTERNATIEF_CONFIG[altId];
+  if (!huidigBestemmingLatLon) return;
+  const [destLat, destLon] = huidigBestemmingLatLon;
+  const alt = regellogica?.alternatieven?.find(a => a.id === altId);
+
+  const afstCH  = berekenAfstand(destLat, destLon, 52.0887, 5.0721);
+  const afstKZ  = berekenAfstand(destLat, destLon, 52.0756, 5.1189);
+
+  let extraInfo = '';
+  if (altId === 'cityhub') {
+    extraInfo = `<div class="route-info-blok"><div class="route-info-label">🏭 Afstand CityHub</div><div class="route-info-waarde">${(afstCH/1000).toFixed(1)} km</div></div>`;
+  } else if (altId === 'boot') {
+    extraInfo = `<div class="route-info-blok"><div class="route-info-label">⛵ Afstand HubKadeZuid</div><div class="route-info-waarde">${(afstKZ/1000).toFixed(1)} km</div></div>`;
+  }
+
+  document.getElementById('route-info-grid').innerHTML = `
+    <div class="route-info-blok">
+      <div class="route-info-label">Alternatief</div>
+      <div class="route-info-waarde" style="font-size:.82rem">${cfg.label.split('—')[0].trim()}</div>
+    </div>
+    <div class="route-info-blok">
+      <div class="route-info-label">Kosten</div>
+      <div class="route-info-waarde" style="font-size:.82rem">${alt?.kosten_indicatief || '—'}</div>
+    </div>
+    ${extraInfo}`;
+}
+
+/* ── Zet terug naar originele route ── */
+function herlaadAnimatie() {
+  if (huidigAltId) {
+    toonAlternatiefRoute(huidigAltId);
+  } else if (huidigRouteCoords) {
+    const isVerboden = bepaalToepasselijkeRegels().length > 0;
+    animeerVoertuig(huidigRouteCoords, isVerboden);
+  }
+}
+
+/* ── START ── */
+init().then(() => checkDemoModus());
+</script>
+</body>
+</html>
