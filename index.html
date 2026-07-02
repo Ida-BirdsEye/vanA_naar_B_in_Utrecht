@@ -978,6 +978,10 @@
     .zone-info-meer-info { margin-top: .75rem; font-size: .78rem; }
     .zone-info-meer-info a { color: var(--brand); text-decoration: none; }
     .zone-info-meer-info a:hover { text-decoration: underline; }
+    /* tijdlijn-items in het smalle zijpaneel: geen extra marge, kleinere tekst */
+    #zone-info-inhoud .tijdlijn-item { margin-bottom: .45rem; padding: .7rem .8rem; }
+    #zone-info-inhoud .tijdlijn-bericht { font-size: .82rem; }
+    #zone-info-inhoud .tijdlijn-status { font-size: 1.1rem; }
 
     #kaart-legenda-paneel {
       position: absolute;
@@ -1519,43 +1523,74 @@ function bouwWijkKaart() {
   // wijkenGeojson blijft beschikbaar in geheugen voor eventuele echte wijkgrenzen (P1 punt 9).
 }
 
-function toonZoneInfo(zoneTitel, zoneIds, toelichting, kleur, infoUrl) {
-  if (!regellogica) return;
+function raaktVoertuig(regel) {
+  if (!geselecteerdVoertuig) return false;
+  if (regel.conditie.voertuigtypes && !regel.conditie.voertuigtypes.includes(geselecteerdVoertuig)) return false;
+  if (regel.conditie.brandstoftypes && geselecteerdBrandstof &&
+      !regel.conditie.brandstoftypes.includes(geselecteerdBrandstof)) return false;
+  return true;
+}
 
+function bouwZoneTijdlijn(zoneIds) {
   const alleRegels = regellogica.regels.filter(r =>
     r.conditie?.zones?.some(z => zoneIds.includes(z))
   );
-  const geraaktRegels = alleRegels.filter(r => {
-    if (!geselecteerdVoertuig) return false;
-    if (r.conditie.voertuigtypes && !r.conditie.voertuigtypes.includes(geselecteerdVoertuig)) return false;
-    if (r.conditie.brandstoftypes && geselecteerdBrandstof &&
-        !r.conditie.brandstoftypes.includes(geselecteerdBrandstof)) return false;
-    return true;
+
+  // Groepeer per datum
+  const perDatum = {};
+  alleRegels.forEach(r => {
+    if (!perDatum[r.geldig_vanaf]) perDatum[r.geldig_vanaf] = [];
+    perDatum[r.geldig_vanaf].push(r);
   });
 
-  const datumNL = iso => new Date(iso).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+  let html = '<div style="margin-top:.75rem">';
+
+  // Vandaag
+  html += tijdlijnItem('✅', 'status-groen', 'Vandaag', 'Deze zone is actief in Utrecht.', null);
+
+  // Per datum, gesorteerd
+  Object.keys(perDatum).sort().forEach(datum => {
+    const regels = perDatum[datum];
+    const deadline = new Date(datum);
+    const datumLabel = deadline.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const geraakt = regels.filter(raaktVoertuig);
+    const overige = regels.filter(r => !raaktVoertuig(r));
+
+    if (geraakt.length > 0) {
+      const ernst = geraakt[0].ernst;
+      const icoon = ernst === 'rood' ? '🔴' : '⚠️';
+      const bericht = geraakt.map(r =>
+        `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>: ${r.tijdlijn_bericht}`
+      ).join('<br>');
+      const boetes = geraakt.map(r => r.boete_euro ? `€${r.boete_euro}` : '').filter(Boolean);
+      const boeteTekst = boetes.length ? `<br><small>Boete: ${boetes.join('/')} per overtreding</small>` : '';
+      html += tijdlijnItem(icoon, `status-${ernst}`, datumLabel, bericht + boeteTekst, deadline);
+    }
+
+    // Overige regels op die datum (voertuig niet geraakt, of niets geselecteerd)
+    if (overige.length > 0) {
+      const bericht = overige.map(r =>
+        geselecteerdVoertuig
+          ? `<span style="color:var(--muted)">${r.naam}: niet van toepassing op jouw voertuig</span>`
+          : `<span class="term" onclick="toonUitleg('${r.naam}')">${r.naam}</span>`
+      ).join('<br>');
+      const klasse = geraakt.length > 0 ? 'status-groen' : 'status-oranje';
+      const icoon  = geraakt.length > 0 ? '✅' : 'ℹ️';
+      html += tijdlijnItem(icoon, klasse, datumLabel, bericht, geraakt.length === 0 ? deadline : null);
+    }
+  });
+
+  html += '</div>';
+  return html;
+}
+
+function toonZoneInfo(zoneTitel, zoneIds, toelichting, kleur, infoUrl) {
+  if (!regellogica) return;
 
   let html = `<div class="zone-info-titel" style="color:${kleur}">${zoneTitel}</div>`;
   html += `<div class="zone-info-uitleg">${toelichting}</div>`;
-
-  if (geraaktRegels.length > 0) {
-    html += `<div class="zone-info-impact raakt">⚠️ <b>Raakt jouw voertuig:</b>`;
-    geraaktRegels.forEach(r => {
-      html += `<div style="margin-top:.25rem">• ${r.naam}<br><span style="color:#555">per ${datumNL(r.geldig_vanaf)}</span></div>`;
-    });
-    html += `</div>`;
-  } else if (geselecteerdVoertuig) {
-    html += `<div class="zone-info-impact ok">✅ Geen beperkingen voor jouw voertuig in deze zone.</div>`;
-  }
-
-  if (alleRegels.length > 0) {
-    html += `<div class="zone-info-regels"><b>Alle regels in deze zone:</b>`;
-    alleRegels.forEach(r => {
-      html += `<div>• ${r.naam} — <span style="color:var(--muted)">vanaf ${r.geldig_vanaf.substring(0,4)}</span></div>`;
-    });
-    html += `</div>`;
-  }
-
+  html += bouwZoneTijdlijn(zoneIds);
   html += `<div class="zone-info-meer-info"><a href="${infoUrl}" target="_blank" rel="noopener">Meer info op utrecht.nl →</a></div>`;
 
   document.getElementById('zone-info-inhoud').innerHTML = html;
