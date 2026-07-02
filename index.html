@@ -987,11 +987,16 @@
     </div>
   </div>
 
-  <!-- ════════════════ STAP 3: WERKGEBIED ════════════════ -->
+  <!-- ════════════════ STAP 3: AFLEVERADRES ════════════════ -->
   <div class="stap" id="stap3">
     <div class="sectielabel">Stap 3 — Waar lever jij?</div>
-    <p class="wijk-hint">Klik op een wijk op de kaart rechts om te selecteren.</p>
-    <div class="geselecteerde-wijken" id="geselecteerde-wijken"></div>
+    <p class="wijk-hint">Type een adres of klik op de kaart om jouw afleverlocatie te kiezen.</p>
+    <div style="padding:0 1.4rem .75rem;position:relative">
+      <input type="text" id="adres-input-stap3" placeholder="bijv. Oudegracht 45, Utrecht" autocomplete="off"
+        style="width:100%;padding:.6rem .85rem;border:1.5px solid var(--border);border-radius:6px;font-size:.92rem;font-family:inherit;color:var(--text);background:var(--white);transition:border-color .2s,box-shadow .2s" />
+      <div class="autocomplete-lijst" id="autocomplete-lijst-stap3"></div>
+    </div>
+    <div id="stap3-adres-badge" style="padding:0 1.4rem .5rem"></div>
   </div>
 
   <!-- ════════════════ RESULTAAT ════════════════ -->
@@ -1109,10 +1114,12 @@ let regellogica = null;
 let wijkenGeojson = null;
 let zeZoneGeojson = null;
 let vrachtZoneGeojson = null;
+let voetgangersGeojson = null;
 
 // Gebruikersselectie
 let geselecteerdeRol = null;       // 'leverancier' | 'ontvanger'
-let geselecteerdeWijken = [];
+let geselecteerdeWijken = [];      // bewaard voor kaart-achtergrond, niet meer voor regellogica
+let geselecteerdAdres = null;      // { lat, lon, naam } — afleveradres leverancier
 let geselecteerdVoertuig = null;
 let geselecteerdGewicht = null;
 let geselecteerdBrandstof = null;
@@ -1140,18 +1147,20 @@ let nominatimTimer = null;
 ══════════════════════════════════════════════════ */
 async function init() {
   try {
-    const [rl, wk, ze, vz, ll] = await Promise.all([
+    const [rl, wk, ze, vz, ll, vg] = await Promise.all([
       fetch('data/regellogica.json').then(r => r.json()),
       fetch('data/wijken_utrecht.geojson').then(r => r.json()),
       fetch('data/emissiezones_utrecht.geojson').then(r => r.json()),
       fetch('data/gewichtszones_utrecht.geojson').then(r => r.json()),
       fetch('data/laad_losplekken.geojson').then(r => r.json()),
+      fetch('data/voetgangersgebied_utrecht.geojson').then(r => r.json()),
     ]);
     regellogica = rl;
     wijkenGeojson = wk;
     zeZoneGeojson = ze;
     vrachtZoneGeojson = vz;
     laadLosGeojson = ll;
+    voetgangersGeojson = vg;
 
     bouwHoofdKaart();
     bouwWijkKaart();
@@ -1269,6 +1278,82 @@ function toonOntvangerResultaat(lat, lon, naam) {
 }
 
 /* ══════════════════════════════════════════════════
+   STAP 3 — LEVERANCIER AFLEVERADRES
+══════════════════════════════════════════════════ */
+let stap3NominatimTimer = null;
+let stap3KaartMarker = null;
+
+function initStap3Adres() {
+  const input = document.getElementById('adres-input-stap3');
+  const lijst = document.getElementById('autocomplete-lijst-stap3');
+  if (!input || input._geinitialiseerd) return;
+  input._geinitialiseerd = true;
+
+  input.addEventListener('input', () => {
+    clearTimeout(stap3NominatimTimer);
+    const q = input.value.trim();
+    if (q.length < 3) { lijst.innerHTML = ''; return; }
+    stap3NominatimTimer = setTimeout(() => zoekStap3Adres(q, input, lijst), 350);
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') lijst.innerHTML = '';
+  });
+}
+
+async function zoekStap3Adres(q, input, lijst) {
+  lijst.innerHTML = '<div style="padding:.6rem 1rem;font-size:.85rem;color:var(--muted)">Zoeken…</div>';
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + ', Utrecht')}&format=json&limit=5&countrycodes=nl&addressdetails=1`;
+    const res = await fetch(url, { headers: { 'Accept-Language': 'nl' } });
+    const data = await res.json();
+    lijst.innerHTML = '';
+    if (!data.length) {
+      lijst.innerHTML = '<div style="padding:.6rem 1rem;font-size:.85rem;color:var(--muted)">Geen resultaten gevonden</div>';
+      return;
+    }
+    data.forEach(item => {
+      const div = document.createElement('div');
+      div.style.cssText = 'padding:.65rem 1rem;font-size:.88rem;cursor:pointer;border-bottom:1px solid var(--border);color:var(--text)';
+      div.textContent = item.display_name.replace(', Nederland', '');
+      div.onmouseover = () => div.style.background = 'var(--brand-light)';
+      div.onmouseout  = () => div.style.background = '';
+      div.onclick = () => {
+        const lat = parseFloat(item.lat), lon = parseFloat(item.lon);
+        const naam = item.display_name.split(',').slice(0, 2).join(',').trim().replace(', Nederland', '');
+        input.value = naam;
+        lijst.innerHTML = '';
+        selecteerAdresStap3(lat, lon, naam);
+      };
+      lijst.appendChild(div);
+    });
+  } catch(e) {
+    lijst.innerHTML = '<div style="padding:.6rem 1rem;font-size:.85rem;color:var(--muted)">Fout bij zoeken</div>';
+  }
+}
+
+function selecteerAdresStap3(lat, lon, naam) {
+  geselecteerdAdres = { lat, lon, naam };
+
+  if (stap3KaartMarker) stap3KaartMarker.remove();
+  const icoon = L.divIcon({
+    className: '',
+    html: '<div style="background:#e85d04;color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:.85rem;box-shadow:0 2px 6px rgba(0,0,0,.3)">📍</div>',
+    iconAnchor: [11, 11]
+  });
+  stap3KaartMarker = L.marker([lat, lon], { icon: icoon })
+    .addTo(hoofdKaart)
+    .bindPopup(`<b>${naam.split(',')[0]}</b><br>Jouw afleveradres`);
+  hoofdKaart.setView([lat, lon], 16);
+
+  const badge = document.getElementById('stap3-adres-badge');
+  if (badge) badge.innerHTML = `<span class="situatie-chip">📍 ${naam.split(',')[0]}</span>`;
+
+  if (geselecteerdVoertuig && geselecteerdBrandstof) {
+    toonResultaat();
+  }
+}
+
+/* ══════════════════════════════════════════════════
    WIJKKAART (Stap 1)
 ══════════════════════════════════════════════════ */
 function bouwHoofdKaart() {
@@ -1278,6 +1363,18 @@ function bouwHoofdKaart() {
     .addTo(hoofdKaart);
   const ro = new ResizeObserver(() => hoofdKaart.invalidateSize());
   ro.observe(document.getElementById('kaart-paneel'));
+
+  // Kaart-klik voor leverancier stap3
+  hoofdKaart.on('click', (e) => {
+    if (geselecteerdeRol !== 'leverancier' || huidigeStap !== 3) return;
+    const { lat, lng } = e.latlng;
+    const naam = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    const input3 = document.getElementById('adres-input-stap3');
+    if (input3) input3.value = naam;
+    const lijst3 = document.getElementById('autocomplete-lijst-stap3');
+    if (lijst3) lijst3.innerHTML = '';
+    selecteerAdresStap3(lat, lng, naam);
+  });
 }
 
 function bouwWijkKaart() {
@@ -1386,17 +1483,11 @@ function toggleWijk(naam, laag) {
     laag.setStyle(stijlWijk());
   }
   updateWijkBadges();
-  // Auto-toon resultaat zodra wijk gekozen is (en voertuig + brandstof al klaar)
-  if (geselecteerdeWijken.length > 0 && geselecteerdVoertuig && geselecteerdBrandstof) {
-    toonResultaat();
-  }
 }
 
 function updateWijkBadges() {
   const wrap = document.getElementById('geselecteerde-wijken');
-  wrap.innerHTML = geselecteerdeWijken
-    .map(n => `<span class="wijk-badge">${n}</span>`)
-    .join('');
+  if (wrap) wrap.innerHTML = geselecteerdeWijken.map(n => `<span class="wijk-badge">${n}</span>`).join('');
 }
 
 /* ══════════════════════════════════════════════════
@@ -1471,6 +1562,7 @@ function selecteerBrandstof(id, el) {
   document.querySelectorAll('#brandstof-grid .keuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
   el.classList.add('geselecteerd');
   naarStap(3);
+  initStap3Adres();
 }
 
 /* ══════════════════════════════════════════════════
@@ -1492,7 +1584,7 @@ function updateProgress(stap) {
   const ps0 = document.getElementById('ps0');
   if (ps0) { ps0.classList.remove('actief'); ps0.classList.add('klaar'); }
   // ps1–ps4 label herstellen (kan door ontvanger-flow gewijzigd zijn)
-  const labels = ['Voertuig','Brandstof','Werkgebied','Resultaat'];
+  const labels = ['Voertuig','Brandstof','Adres','Resultaat'];
   for (let i = 1; i <= 4; i++) {
     const el = document.getElementById('ps' + i);
     if (!el) continue;
@@ -1552,12 +1644,80 @@ function selecteerRol(rol) {
 }
 
 /* ══════════════════════════════════════════════════
+   PUNT-IN-POLYGON / ZONE-CHECKS
+══════════════════════════════════════════════════ */
+function puntInRing(lat, lon, ring) {
+  // ring: [[lon, lat], ...] (GeoJSON volgorde)
+  let binnen = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i];   // xi=lon, yi=lat
+    const [xj, yj] = ring[j];
+    if ((yi > lat) !== (yj > lat) && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi) {
+      binnen = !binnen;
+    }
+  }
+  return binnen;
+}
+
+function puntInFeature(lat, lon, feat) {
+  const g = feat.geometry;
+  if (!g) return false;
+  if (g.type === 'Polygon') return puntInRing(lat, lon, g.coordinates[0]);
+  if (g.type === 'MultiPolygon') return g.coordinates.some(p => puntInRing(lat, lon, p[0]));
+  return false;
+}
+
+function isInZEZone(lat, lon) {
+  if (!zeZoneGeojson) return false;
+  return zeZoneGeojson.features.some(f => puntInFeature(lat, lon, f));
+}
+
+function getGewichtszone(lat, lon) {
+  if (!vrachtZoneGeojson) return null;
+  let minMax = null;
+  vrachtZoneGeojson.features.forEach(f => {
+    if (puntInFeature(lat, lon, f)) {
+      const m = f.properties.max_gewicht_kg;
+      if (m && (minMax === null || m < minMax)) minMax = m;
+    }
+  });
+  return minMax;
+}
+
+function afstandPuntNaarSegment(pLat, pLon, lat1, lon1, lat2, lon2) {
+  const dx = lat2 - lat1, dy = lon2 - lon1;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((pLat - lat1) * dx + (pLon - lon1) * dy) / len2));
+  const nearLat = lat1 + t * dx, nearLon = lon1 + t * dy;
+  const dLat = (pLat - nearLat) * 111320;
+  const dLon = (pLon - nearLon) * 111320 * Math.cos(pLat * Math.PI / 180);
+  return Math.sqrt(dLat * dLat + dLon * dLon);
+}
+
+function isInVoetgangersgebied(lat, lon) {
+  if (!voetgangersGeojson) return false;
+  const drempelM = 80;
+  return voetgangersGeojson.features.some(f => {
+    const g = f.geometry;
+    if (!g) return false;
+    const lijnen = g.type === 'LineString' ? [g.coordinates]
+      : g.type === 'MultiLineString' ? g.coordinates : [];
+    return lijnen.some(lijn => lijn.some((_, i) => {
+      if (i === 0) return false;
+      const [lon1, lat1] = lijn[i - 1], [lon2, lat2] = lijn[i];
+      return afstandPuntNaarSegment(lat, lon, lat1, lon1, lat2, lon2) <= drempelM;
+    }));
+  });
+}
+
+/* ══════════════════════════════════════════════════
    REGELLOGICA: bepaal van toepassing zijnde regels
 ══════════════════════════════════════════════════ */
 function bepaalToepasselijkeRegels() {
-  const heeftBinnenstadOfZE = geselecteerdeWijken.some(w =>
-    ['Binnenstad', 'Lombok', 'Dichterswijk'].includes(w)
-  );
+  const lat = geselecteerdAdres?.lat, lon = geselecteerdAdres?.lon;
+  const inZEZone        = lat != null ? isInZEZone(lat, lon) : false;
+  const maxGewichtZone  = lat != null ? getGewichtszone(lat, lon) : null;
+
   const isZwaar   = geselecteerdGewicht === 'zwaar';
   const isMiddel  = geselecteerdGewicht === 'middel';
   const isVracht  = geselecteerdVoertuig === 'vrachtauto';
@@ -1570,22 +1730,23 @@ function bepaalToepasselijkeRegels() {
 
   const regels = [];
 
-  if (heeftBinnenstadOfZE) {
+  // Gewichtsbeperkingen — gelden op adressen binnen de gewichtszones
+  if (maxGewichtZone !== null) {
     if (isVracht && isZwaar) {
+      // Voertuig >7500 kg verboden in zowel 7500- als 3500-kg-zone
       regels.push(regellogica.regels.find(r => r.id === 'vrachtauto_verbod_zwaar_2027'));
     }
-    if (isVracht && isMiddel) {
+    if (isVracht && isMiddel && maxGewichtZone <= 3500) {
+      // Voertuig 3500–7500 kg verboden alleen in de 3500-kg-zone
       regels.push(regellogica.regels.find(r => r.id === 'vrachtauto_verbod_middel_2027'));
     }
-    if (isDiesel) {
-      regels.push(regellogica.regels.find(r => r.id === 'ze_zone_diesel_2027'));
-    }
-    if (isBenzine) {
-      regels.push(regellogica.regels.find(r => r.id === 'ze_zone_benzine_2028'));
-    }
-    if (isDiesel || isBenzine) {
-      regels.push(regellogica.regels.find(r => r.id === 'venstertijden_2028'));
-    }
+  }
+
+  // Zero-emissiezone — diesel/benzine
+  if (inZEZone) {
+    if (isDiesel)  regels.push(regellogica.regels.find(r => r.id === 'ze_zone_diesel_2027'));
+    if (isBenzine) regels.push(regellogica.regels.find(r => r.id === 'ze_zone_benzine_2028'));
+    if (isDiesel || isBenzine) regels.push(regellogica.regels.find(r => r.id === 'venstertijden_2028'));
   }
 
   return regels.filter(Boolean);
@@ -1603,10 +1764,13 @@ function toonResultaat() {
 
   // Situatiechips
   const chips = document.getElementById('situatie-chips');
+  const adresNaamKort = geselecteerdAdres
+    ? geselecteerdAdres.naam.split(',').slice(0, 2).join(',').trim()
+    : null;
   chips.innerHTML = `
     <span class="situatie-chip">${voertuig?.icoon} ${voertuig?.label || '—'}</span>
     <span class="situatie-chip">${brandstof?.icoon} ${brandstof?.label || '—'}</span>
-    ${geselecteerdeWijken.map(w => `<span class="situatie-chip">📍 ${w}</span>`).join('')}
+    ${adresNaamKort ? `<span class="situatie-chip">📍 ${adresNaamKort}</span>` : ''}
   `;
 
   // Omschrijving
@@ -1615,7 +1779,7 @@ function toonResultaat() {
       ? 'Jij rijdt met een LEV — altijd toegestaan in de binnenstad.'
       : isElektr
         ? 'Jij rijdt elektrisch — nu en in de toekomst altijd toegestaan.'
-        : `${voertuig?.label} op ${brandstof?.label?.toLowerCase()} in ${geselecteerdeWijken.join(', ')}.`;
+        : `${voertuig?.label} op ${brandstof?.label?.toLowerCase()}${geselecteerdAdres ? ' — levering aan ' + geselecteerdAdres.naam.split(',')[0] : ' in Utrecht'}.`;
 
   bouwTijdlijn(regels, isElektr || isLev);
   bouwResultaatKaart();
@@ -1833,7 +1997,7 @@ function bouwDeelKnoppen(regels) {
     : '✅ Geen actie vereist op basis van jouw voertuig';
 
   const body = encodeURIComponent(
-    `Jouw situatie:\n- Voertuig: ${voertuig?.label}\n- Brandstof: ${brandstof?.label}\n- Werkgebied: ${geselecteerdeWijken.join(', ')}\n- Nu: ✅ Toegestaan\n- ${stap1}\n\nBekijk jouw check: http://localhost:3000/logistiek-check.html`
+    `Jouw situatie:\n- Voertuig: ${voertuig?.label}\n- Brandstof: ${brandstof?.label}\n- Afleveradres: ${geselecteerdAdres?.naam || '—'}\n- Nu: ✅ Toegestaan\n- ${stap1}\n\nBekijk jouw check: https://utrecht-logistiek-check.up.railway.app/`
   );
   const onderwerp = encodeURIComponent('Mijn logistieke check Utrecht');
 
@@ -1873,13 +2037,22 @@ function sluitModal(evt) {
 function opnieuwStarten() {
   geselecteerdeRol = null;
   geselecteerdeWijken = [];
+  geselecteerdAdres = null;
   geselecteerdVoertuig = null;
   geselecteerdGewicht = null;
   geselecteerdBrandstof = null;
 
   document.querySelectorAll('.keuze-kaart, .rolkeuze-kaart').forEach(k => k.classList.remove('geselecteerd'));
   document.getElementById('gewicht-vraag').classList.remove('zichtbaar');
-  document.getElementById('geselecteerde-wijken').innerHTML = '';
+
+  // Stap3 reset
+  const stap3Input = document.getElementById('adres-input-stap3');
+  if (stap3Input) { stap3Input.value = ''; stap3Input._geinitialiseerd = false; }
+  const stap3Lijst = document.getElementById('autocomplete-lijst-stap3');
+  if (stap3Lijst) stap3Lijst.innerHTML = '';
+  const stap3Badge = document.getElementById('stap3-adres-badge');
+  if (stap3Badge) stap3Badge.innerHTML = '';
+  if (stap3KaartMarker) { stap3KaartMarker.remove(); stap3KaartMarker = null; }
 
   // Ontvanger-reset
   const ontvangerInput = document.getElementById('adres-input-ontvanger');
@@ -1913,7 +2086,7 @@ function opnieuwStarten() {
   // ps0 actief, ps1-ps4 reset naar labels en pending
   const ps0 = document.getElementById('ps0');
   if (ps0) { ps0.classList.remove('klaar'); ps0.classList.add('actief'); }
-  const labels = ['Voertuig','Brandstof','Werkgebied','Resultaat'];
+  const labels = ['Voertuig','Brandstof','Adres','Resultaat'];
   for (let i = 1; i <= 4; i++) {
     const el = document.getElementById('ps' + i);
     if (!el) continue;
@@ -1934,12 +2107,14 @@ function checkDemoModus() {
 
   setTimeout(() => {
     if (demo === 'mark' || demo === 'bulk') {
-      // Selecteer Binnenstad
-      wijkLaag.eachLayer(laag => {
-        if (laag.feature?.properties?.wijk_naam === 'Binnenstad') {
-          toggleWijk('Binnenstad', laag);
-        }
-      });
+      geselecteerdeRol = 'leverancier';
+      // Demo-adres in de ZE-zone (Oudegracht, Utrecht Binnenstad)
+      geselecteerdAdres = { lat: 52.0913, lon: 5.1150, naam: 'Oudegracht 45, Utrecht (demo)' };
+
+      const adresInput = document.getElementById('adres-input-stap3');
+      if (adresInput) adresInput.value = 'Oudegracht 45, Utrecht (demo)';
+      const stap3Badge = document.getElementById('stap3-adres-badge');
+      if (stap3Badge) stap3Badge.innerHTML = '<span class="situatie-chip">📍 Oudegracht 45, Utrecht (demo)</span>';
 
       if (demo === 'mark') {
         geselecteerdVoertuig = 'bestelauto';
@@ -1955,7 +2130,6 @@ function checkDemoModus() {
       document.querySelector(`#brandstof-grid [data-id="${geselecteerdBrandstof}"]`)?.classList.add('geselecteerd');
       if (geselecteerdGewicht) document.querySelector(`[data-id="${geselecteerdGewicht}"]`)?.classList.add('geselecteerd');
 
-      // Reveal stappen in demo
       document.getElementById('stap2').classList.add('actief');
       document.getElementById('stap3').classList.add('actief');
       setTimeout(() => toonResultaat(), 300);
